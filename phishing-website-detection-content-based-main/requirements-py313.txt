@@ -1,0 +1,10 @@
+# Python 3.13 可用版本（原 requirements.txt 的版本过旧，无法在 3.13 上安装）
+# 安装：.venv/bin/pip install -r requirements-py313.txt
+beautifulsoup4==4.15.0
+matplotlib==3.11.2
+numpy==2.5.5
+pandas==3.1.2
+requests==2.34.2
+scikit-learn==1.9.1
+streamlit==1.67.0
+urllib3==2.8.0
