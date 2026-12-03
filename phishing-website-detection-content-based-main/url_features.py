@@ -118,7 +118,7 @@ def url_features(url):
 
 
 def add_url_features(df, url_col='URL'):
-    """给 DataFrame 追加 20 个 URL 特征列（返回新对象，不修改入参）。"""
+    """给 DataFrame 追加 18 个 URL 特征列（返回新对象，不修改入参）。"""
     feats = pd.DataFrame([url_features(u) for u in df[url_col]],
                          index=df.index, columns=URL_FEATURE_NAMES)
     return pd.concat([df, feats], axis=1)

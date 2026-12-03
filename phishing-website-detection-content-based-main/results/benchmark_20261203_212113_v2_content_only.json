@@ -1,16 +1,16 @@
 {
-  "run_id": "20261201_232052_v2_content_only",
-  "timestamp": "2026-12-01T23:20:52",
+  "run_id": "20261203_212113_v2_content_only",
+  "timestamp": "2026-12-03T21:21:13",
   "tag": "v2_content_only",
   "features": "content",
   "group": "content",
-  "dedupe": "global",
+  "dedupe": "url",
   "dataset": {
-    "rows": 15029,
+    "rows": 26585,
     "features": 43,
-    "phishing": 323,
-    "legitimate": 14706,
-    "positive_rate": 0.0215,
+    "phishing": 10524,
+    "legitimate": 16061,
+    "positive_rate": 0.3959,
     "n_groups": 15029
   },
   "protocol": {

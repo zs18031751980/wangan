@@ -70,7 +70,7 @@ def build_models():
     }
 
 
-def load_dataset(dedupe='global', features='content_url'):
+def load_dataset(dedupe='url', features='content_url'):
     legit = pd.read_csv(os.path.join(DATA_DIR, "structured_data_legitimate.csv"))
     phish = pd.read_csv(os.path.join(DATA_DIR, "structured_data_phishing.csv"))
     df = pd.concat([legit, phish], axis=0).sample(frac=1, random_state=SEED)
@@ -80,7 +80,10 @@ def load_dataset(dedupe='global', features='content_url'):
         df = add_url_features(df)
 
     feature_cols = [c for c in df.columns if c not in ('URL', 'label')]
-    if dedupe == 'global':
+    if dedupe == 'url':
+        # 每个 URL 视为一个站点，只去掉重复抓取的同一页面（URL 全唯一时等价于不去重）
+        df = df.drop_duplicates(subset=['URL'])
+    elif dedupe == 'global':
         df = df.drop_duplicates(subset=feature_cols)
     elif dedupe == 'per_label':
         df = df.groupby('label', group_keys=False).apply(
@@ -143,7 +146,7 @@ def best_threshold(y_true, proba):
     return best_t, best_f1
 
 
-def run_benchmark(tag=None, dedupe='global', features='content_url', group='content'):
+def run_benchmark(tag=None, dedupe='url', features='content_url', group='content'):
     df, X, y = load_dataset(dedupe=dedupe, features=features)
     models = build_models()
 
@@ -338,9 +341,10 @@ def compare(file_a, file_b):
 def main():
     parser = argparse.ArgumentParser(description='所有模型的统一基准测试')
     parser.add_argument('--tag', default=None, help='标签，例如 baseline / v2')
-    parser.add_argument('--dedupe', default='global', choices=['global', 'per_label', 'none'])
+    parser.add_argument('--dedupe', default='url', choices=['url', 'global', 'per_label', 'none'],
+                        help='url(默认，按站点去重) / global(按特征去重) / per_label / none')
     parser.add_argument('--features', default='content_url', choices=['content', 'content_url'],
-                        help='content=原 43 个内容特征；content_url=内容+20 个 URL 特征（默认）')
+                        help='content=原 43 个内容特征；content_url=内容+18 个 URL 特征（默认）')
     parser.add_argument('--group', default='content', choices=['none', 'content', 'host'],
                         help='交叉验证分组方式：content(默认) / host / none')
     parser.add_argument('--compare', nargs=2, metavar=('BEFORE', 'AFTER'))
