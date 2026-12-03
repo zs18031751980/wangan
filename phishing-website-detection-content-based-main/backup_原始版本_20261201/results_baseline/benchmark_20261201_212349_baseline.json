@@ -1,0 +1,36 @@
+{
+  "run_id": "20261201_212349_baseline",
+  "timestamp": "2026-12-01T21:23:49",
+  "tag": "baseline",
+  "dedupe": "global",
+  "dataset": {
+    "rows": 15029,
+    "features": 43,
+    "phishing": 323,
+    "legitimate": 14706,
+    "positive_rate": 0.0215
+  },
+  "protocol": {
+    "seed": 42,
+    "test_size": 0.2,
+    "cv_folds": 5,
+    "cv": "StratifiedKFold(shuffle=True)",
+    "holdout": "train_test_split(stratify=y)",
+    "primary_metric": "f1_mean"
+  },
+  "versions": {
+    "python": "3.13.5",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.9.1"
+  },
+  "models": {
+    "NB": "Gaussian Naive Bayes",
+    "SVM": "Support Vector Machine",
+    "DT": "Decision Tree",
+    "RF": "Random Forest",
+    "AB": "AdaBoost",
+    "NN": "Neural Network",
+    "KN": "K-Neighbours"
+  }
+}

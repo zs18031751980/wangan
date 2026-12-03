@@ -1,6 +1,9 @@
 import streamlit as st
 from streamlit import cache_resource
+import math
+import pandas as pd
 import feature_extraction as fe
+from url_features import url_feature_vector, URL_FEATURE_NAMES
 from bs4 import BeautifulSoup
 import requests as re
 import matplotlib
@@ -30,23 +33,21 @@ matplotlib.rcParams['axes.unicode_minus'] = False  # 负号正常显示
 # 关闭 verify=False 产生的 InsecureRequestWarning 警告刷屏
 disable_warnings(InsecureRequestWarning)
 
-# col1, col2 = st.columns([1, 3])
-
 st.title('基于机器学习的钓鱼网站检测')
-st.write('本应用基于机器学习开发，仅用于教学演示。目标是通过网页内容数据（而非 URL）来检测钓鱼网站。'
+st.write('本应用基于机器学习开发，仅用于教学演示。目标是通过网页内容特征 + URL 特征来检测钓鱼网站。'
          '点击下方的 _"项目详情"_ 可查看所用方法、数据集与特征集的说明。')
 
 
 with st.expander("项目详情"):
     st.subheader('方法')
     st.write('采用_监督学习_对钓鱼网站与合法网站进行分类。'
-             '整体基于内容的方法，重点关注网站的 HTML 内容。'
+             f'特征由两部分组成：43 个网页内容特征（HTML 结构统计）+ {len(URL_FEATURE_NAMES)} 个 URL/域名特征。'
              '机器学习模型使用 scikit-learn 实现。'
              )
     st.write('本项目的数据集由作者自行构建，特征一部分来自文献，一部分基于人工分析。'
              '数据采集使用 requests 库，HTML 解析与特征提取使用 BeautifulSoup。')
     st.write('源码与数据集见下方 GitHub 链接：')
-    st.write('_https://github.com/zs18031751980/wangan_')
+    st.write('_https://github.com/emre-kocyigit/phishing-website-detection-content-based_')
 
     st.subheader('数据集')
     st.write('数据来源为 _"phishtank.org"_ 与 _"tranco-list.eu"_。')
@@ -86,14 +87,21 @@ with st.expander("项目详情"):
     )
 
     st.subheader('特征')
-    st.write('仅使用基于内容的特征，未使用 URL 长度等基于 URL 的特征。'
-             '大部分特征是在解析 HTML 后，通过 BeautifulSoup 的 find_all() 方法提取的。')
+    st.write(f'共 {len(ml.FEATURE_NAMES)} 个特征：')
+    st.write('• **43 个内容特征** —— 解析 HTML 后通过 BeautifulSoup 的 find_all() 等方法统计'
+             '（有无表单/密码框、div 数量、文本长度等）。')
+    st.write(f'• **{len(URL_FEATURE_NAMES)} 个 URL 特征** —— 直接由 URL 计算（长度、子域层级、可疑顶级域、'
+             '是否 IP 主机、是否 punycode、连字符与数字占比等）。')
+    st.caption('加入 URL 特征的原因：原有的 43 个内容特征粒度过粗，10524 条钓鱼页只对应 '
+               '323 种不同的特征向量，模型无法区分；加入 URL 特征后每条样本都可区分。')
 
     st.subheader('结果')
-    st.write('使用 scikit-learn 提供的 7 种分类器，并以 k 折交叉验证进行测试：'
-             '先得到混淆矩阵，再计算各模型的 accuracy、precision、recall 指标。'
+    st.write('使用 scikit-learn 提供的 7 种分类器，以 5 折交叉验证测试，'
+             '并用 out-of-fold 概率扫描判定阈值，取 F1 最优的阈值。'
              '对比如下表：')
     st.table(ml.df_results)
+    st.write('各模型交叉验证 F1 对比：')
+    st.bar_chart(ml.df_results['f1'], height=320)
     st.write('NB --> Gaussian Naive Bayes')
     st.write('SVM --> Support Vector Machine')
     st.write('DT --> Decision Tree')
@@ -108,36 +116,62 @@ with st.expander('网址示例：'):
     st.write('_https://gpt.xauat.site/chat_')
     st.caption('提示：钓鱼网页的生命周期很短，因此这些示例网址需要及时更新。')
 
-choice = st.selectbox("请选择机器学习模型",
-                 [
-                     'Gaussian Naive Bayes', 'Support Vector Machine', 'Decision Tree', 'Random Forest',
-                     'AdaBoost', 'Neural Network', 'K-Neighbours'
-                 ]
-                )
+MODEL_OPTIONS = {
+    'Gaussian Naive Bayes': 'NB',
+    'Support Vector Machine': 'SVM',
+    'Decision Tree': 'DT',
+    'Random Forest': 'RF',
+    'AdaBoost': 'AB',
+    'Neural Network': 'NN',
+    'K-Neighbours': 'KN',
+}
 
-model = ml.nb_model
+# 默认选 F1 最高的模型
+_default_key = max(ml.df_results['f1'].to_dict(), key=ml.df_results['f1'].to_dict().get)
+_default_index = list(MODEL_OPTIONS.values()).index(_default_key)
 
-if choice == 'Gaussian Naive Bayes':
-    model = ml.nb_model
-    st.write('已选择 GNB 模型！')
-elif choice == 'Support Vector Machine':
-    model = ml.svm_model
-    st.write('已选择 SVM 模型！')
-elif choice == 'Decision Tree':
-    model = ml.dt_model
-    st.write('已选择 DT 模型！')
-elif choice == 'Random Forest':
-    model = ml.rf_model
-    st.write('已选择 RF 模型！')
-elif choice == 'AdaBoost':
-    model = ml.ab_model
-    st.write('已选择 AB 模型！')
-elif choice == 'Neural Network':
-    model = ml.nn_model
-    st.write('已选择 NN 模型！')
-else:
-    model = ml.kn_model
-    st.write('已选择 KN 模型！')
+choice = st.selectbox("请选择主判定模型", list(MODEL_OPTIONS.keys()), index=_default_index)
+selected_abbr = MODEL_OPTIONS[choice]
+model = ml.models[selected_abbr]
+selected_f1 = float(ml.df_results.loc[selected_abbr, 'f1'])
+selected_thr = float(ml.model_thresholds[selected_abbr])
+st.write(f'已选择 {selected_abbr}（{ml.model_full_names[selected_abbr]}）作为主判定模型，'
+         f'该模型 5 折交叉验证 F1 约 **{selected_f1 * 100:.2f}%**，判定阈值 **{selected_thr:.2f}**。')
+
+
+def phishing_score(model_instance, vector):
+    """返回某个模型给出的“钓鱼可能性”，取值 0~1（越大越可疑）。"""
+    if hasattr(model_instance, 'predict_proba'):
+        proba = model_instance.predict_proba(vector)[0]
+        classes = list(model_instance.classes_)
+        return float(proba[classes.index(1)]) if 1 in classes else float(proba[-1])
+    # LinearSVC 没有 predict_proba，这里把决策值经 sigmoid 映射到 0~1
+    decision = float(model_instance.decision_function(vector)[0])
+    return 1.0 / (1.0 + math.exp(-decision))
+
+
+def logit(p):
+    p = min(max(p, 1e-6), 1 - 1e-6)
+    return math.log(p / (1 - p))
+
+
+def risk_label(p, threshold):
+    """根据概率与判定阈值给出风险等级。"""
+    if p >= max(threshold, 0.8):
+        return '高风险'
+    if p >= threshold:
+        return '中风险'
+    if p >= threshold * 0.5:
+        return '低风险'
+    return '极低风险'
+
+
+def build_feature_vector(soup, url):
+    """拼出与训练完全一致的特征：43 个内容特征 + URL 特征。"""
+    values = list(fe.create_vector(soup)) + list(url_feature_vector(url))
+    if len(values) != len(ml.FEATURE_NAMES):
+        raise ValueError(f'特征数量不一致：得到 {len(values)}，模型需要 {len(ml.FEATURE_NAMES)}')
+    return pd.DataFrame([values], columns=ml.FEATURE_NAMES)
 
 
 url = st.text_input('请输入要检测的网址')
@@ -150,8 +184,10 @@ if st.button('开始检测'):
         # 没写协议时默认补 https，避免 MissingSchema，并减少一次跳转带来的延迟
         if not target.startswith(('http://', 'https://')):
             target = 'https://' + target
-        verdict = None
-        # 处理过程实时显示：获取网页 -> 提取特征 -> 模型预测
+
+        rows = []
+        scores = {}
+        # 处理过程实时显示：获取网页 -> 提取特征 -> 7 个模型分别预测 -> 汇总
         with st.status('正在检测中……', expanded=True) as status:
             try:
                 status.update(label=f'① 正在获取网页内容：{target}')
@@ -161,13 +197,25 @@ if st.button('开始检测'):
                     status.update(label=f'获取失败：HTTP 状态码 {response.status_code}', state='error')
                     st.error(f"无法获取网页内容：HTTP 状态码 {response.status_code}")
                 else:
-                    status.update(label='② 正在解析 HTML 并提取页面特征……')
+                    status.update(label=f'② 正在解析 HTML，提取 43 个内容特征 + {len(URL_FEATURE_NAMES)} 个 URL 特征……')
                     soup = BeautifulSoup(response.content, "html.parser")
-                    vector = [fe.create_vector(soup)]  # it should be 2d array, so I added []
+                    vector = build_feature_vector(soup, target)
 
-                    status.update(label='③ 正在使用所选模型进行预测……')
-                    verdict = int(model.predict(vector)[0])
+                    status.update(label='③ 正在用 7 个模型分别进行预测……')
+                    for abbr, model_obj in ml.models.items():
+                        p = phishing_score(model_obj, vector)
+                        scores[abbr] = p
+                        thr = float(ml.model_thresholds[abbr])
+                        rows.append({
+                            '模型': abbr,
+                            '模型名称': ml.model_full_names[abbr],
+                            '钓鱼可能性(%)': p * 100,
+                            '判定阈值(%)': thr * 100,
+                            '判定': '钓鱼' if p >= thr else '合法',
+                            '交叉验证F1(%)': float(ml.df_results.loc[abbr, 'f1']) * 100,
+                        })
 
+                    status.update(label='④ 正在汇总各模型结果……')
                     status.update(label='检测完成', state='complete', expanded=False)
 
             except re.exceptions.Timeout:
@@ -177,10 +225,82 @@ if st.button('开始检测'):
                 status.update(label='检测失败：请求异常', state='error')
                 st.error(f'请求失败：{e}')
 
-        if verdict is not None:
-            if verdict == 0:
-                st.success("该网页看起来是合法网站！")
-                st.balloons()
-            else:
-                st.warning("警告！该网页可能是钓鱼网站！")
+        if rows:
+            result_df = pd.DataFrame(rows).set_index('模型')
+            p_main = scores[selected_abbr]
+            verdict_main = p_main >= selected_thr
+
+            # ----- 主判定模型：量化结果 ----- #
+            col1, col2, col3, col4 = st.columns(4)
+            col1.metric('主判定模型', selected_abbr)
+            col2.metric('钓鱼可能性', f'{p_main * 100:.1f}%')
+            col3.metric('网站可信度', f'{(1 - p_main) * 100:.1f}%')
+            col4.metric('该模型F1', f'{selected_f1 * 100:.2f}%')
+            st.progress(min(max(p_main, 0.0), 1.0),
+                        text=f'风险评分：{p_main * 100:.1f}%（{risk_label(p_main, selected_thr)}，'
+                             f'判定阈值 {selected_thr:.2f}）')
+
+            if verdict_main:
+                st.warning(f"警告！该网页可能是钓鱼网站，钓鱼可能性约 {p_main * 100:.1f}%"
+                           f"（超过该模型判定阈值 {selected_thr:.2f}）。")
                 st.snow()
+            else:
+                st.success(f"该网页看起来是合法网站，可信度约 {(1 - p_main) * 100:.1f}%"
+                           f"（未达到该模型判定阈值 {selected_thr:.2f}）。")
+                st.balloons()
+
+            # ----- 各模型判断效果对比 ----- #
+            st.subheader('各模型判断效果对比')
+            st.dataframe(
+                result_df,
+                width='stretch',
+                column_config={
+                    '钓鱼可能性(%)': st.column_config.ProgressColumn(
+                        '钓鱼可能性(%)', format='%.1f%%', min_value=0, max_value=100),
+                    '判定阈值(%)': st.column_config.NumberColumn('判定阈值(%)', format='%.0f%%'),
+                    '交叉验证F1(%)': st.column_config.ProgressColumn(
+                        '交叉验证F1(%)', format='%.2f%%', min_value=0, max_value=100),
+                },
+            )
+            phishing_votes = int((result_df['判定'] == '钓鱼').sum())
+            st.caption(
+                '说明：SVM 为线性 SVM，本身不输出概率，其“钓鱼可能性”由决策值经 sigmoid 映射得到；'
+                '“判定阈值”是使该模型 F1 最高的阈值（用 5 折交叉验证的 out-of-fold 概率扫描得到），'
+                '不是固定的 0.5。'
+            )
+
+            # ----- 综合判断：F1 加权 + logit 平均 ----- #
+            weights = ml.ensemble_weights
+            combined_logit = sum(weights[a] * logit(scores[a]) for a in weights)
+            combined = 1.0 / (1.0 + math.exp(-combined_logit))
+            ens_thr = float(ml.ensemble_threshold)
+            verdict_ens = combined >= ens_thr
+
+            st.subheader('综合判断（F1 加权 + 对数几率平均）')
+            sum1, sum2, sum3 = st.columns(3)
+            sum1.metric('加权钓鱼可能性', f'{combined * 100:.1f}%')
+            sum2.metric('综合网站可信度', f'{(1 - combined) * 100:.1f}%')
+            sum3.metric('综合判定', '钓鱼' if verdict_ens else '合法')
+            st.progress(min(max(combined, 0.0), 1.0),
+                        text=f'综合可疑度：{combined * 100:.1f}%'
+                             f'（{risk_label(combined, ens_thr)}，综合判定阈值 {ens_thr:.2f}）')
+            st.info(
+                f'7 个模型中有 **{phishing_votes}** 个判为钓鱼网站；'
+                f'按各模型 F1 加权、对数几率平均后，该网站为钓鱼网站的可能性约 '
+                f'**{combined * 100:.1f}%**（综合判定阈值 {ens_thr:.2f}）。'
+            )
+            with st.expander('查看综合权重与各模型贡献'):
+                w_df = pd.DataFrame({
+                    '模型': list(weights.keys()),
+                    '权重': [w * 100 for w in weights.values()],
+                    '钓鱼可能性(%)': [scores[a] * 100 for a in weights],
+                })
+                st.dataframe(w_df, width='stretch', hide_index=True,
+                             column_config={
+                                 '权重': st.column_config.ProgressColumn(
+                                     '权重(%)', format='%.2f%%', min_value=0, max_value=100),
+                                 '钓鱼可能性(%)': st.column_config.NumberColumn(
+                                     '钓鱼可能性(%)', format='%.1f%%'),
+                             })
+                st.caption('权重来自各模型 5 折交叉验证的 F1（个别模型 F1 很低时按 0.01 兜底），'
+                           '近似均匀是因为绝大多数模型的 F1 都在 0.98 以上。')
