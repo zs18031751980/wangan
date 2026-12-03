@@ -70,11 +70,19 @@ def build_models():
     }
 
 
-def load_dataset(dedupe='url', features='content_url'):
+def load_dataset(dedupe='url', features='content_url', augment=False):
     legit = pd.read_csv(os.path.join(DATA_DIR, "structured_data_legitimate.csv"))
     phish = pd.read_csv(os.path.join(DATA_DIR, "structured_data_phishing.csv"))
-    df = pd.concat([legit, phish], axis=0).sample(frac=1, random_state=SEED)
-    df = df.reset_index(drop=True)
+    df = pd.concat([legit, phish], axis=0)
+
+    if augment:
+        aug_path = os.path.join(DATA_DIR, "augmented_legit.csv")
+        if not os.path.exists(aug_path):
+            raise FileNotFoundError('缺少 augmented_legit.csv，请先运行 augment_legit_data.py')
+        aug = pd.read_csv(aug_path).reindex(columns=df.columns)
+        df = pd.concat([df, aug], ignore_index=True)
+
+    df = df.sample(frac=1, random_state=SEED).reset_index(drop=True)
 
     if features == 'content_url':
         df = add_url_features(df)
@@ -146,11 +154,12 @@ def best_threshold(y_true, proba):
     return best_t, best_f1
 
 
-def run_benchmark(tag=None, dedupe='url', features='content_url', group='content'):
-    df, X, y = load_dataset(dedupe=dedupe, features=features)
+def run_benchmark(tag=None, dedupe='url', features='content_url', group='content', augment=False):
+    df, X, y = load_dataset(dedupe=dedupe, features=features, augment=augment)
     models = build_models()
 
-    print(f"数据集（dedupe={dedupe}, features={features}）：{len(df)} 行 × {X.shape[1]} 个特征，"
+    print(f"数据集（dedupe={dedupe}, features={features}, augment={augment}）："
+          f"{len(df)} 行 × {X.shape[1]} 个特征，"
           f"钓鱼 {int((y == 1).sum())} / 合法 {int((y == 0).sum())} "
           f"（正类占比 {(y == 1).mean() * 100:.1f}%）")
     print(f"协议：5 折交叉验证（group={group}）+ 20% 留出集，random_state={SEED}\n")
@@ -233,6 +242,7 @@ def run_benchmark(tag=None, dedupe='url', features='content_url', group='content
     result.insert(2, 'features', features)
     result.insert(3, 'group', group)
     result.insert(4, 'dedupe', dedupe)
+    result.insert(5, 'augment', augment)
 
     csv_path = os.path.join(OUT_DIR, f"benchmark_{run_id}.csv")
     result.to_csv(csv_path, index=False, encoding='utf-8-sig')
@@ -253,6 +263,7 @@ def run_benchmark(tag=None, dedupe='url', features='content_url', group='content
         'features': features,
         'group': group,
         'dedupe': dedupe,
+        'augment': augment,
         'dataset': {
             'rows': int(len(df)),
             'features': int(X.shape[1]),
@@ -286,7 +297,8 @@ def run_benchmark(tag=None, dedupe='url', features='content_url', group='content
     show.columns = ['排名', '模型', '名称', 'F1@0.5', 'F1@最佳', '最佳阈值', '精确率', '召回率',
                     '平衡准确率', '准确率@0.5', 'PR-AUC', '训练耗时(s)']
     print("\n" + "=" * 118)
-    print(f"基准测试结果（run_id = {run_id}, features={features}, group={group}, dedupe={dedupe}）")
+    print(f"基准测试结果（run_id = {run_id}, features={features}, group={group}, "
+          f"dedupe={dedupe}, augment={augment}）")
     print("=" * 118)
     fmt = '{:.4f}'.format
     print(show.to_string(index=False,
@@ -304,7 +316,7 @@ def compare(file_a, file_b):
     a = pd.read_csv(file_a).set_index('model')
     b = pd.read_csv(file_b).set_index('model')
 
-    for col in ('features', 'group', 'dedupe'):
+    for col in ('features', 'group', 'dedupe', 'augment'):
         if col in a.columns and col in b.columns and a[col].iloc[0] != b[col].iloc[0]:
             print(f"⚠ 警告：两次测试的 {col} 不同（{a[col].iloc[0]} vs {b[col].iloc[0]}），数字不可直接比较！")
 
@@ -344,17 +356,19 @@ def main():
     parser.add_argument('--dedupe', default='url', choices=['url', 'global', 'per_label', 'none'],
                         help='url(默认，按站点去重) / global(按特征去重) / per_label / none')
     parser.add_argument('--features', default='content_url', choices=['content', 'content_url'],
-                        help='content=原 43 个内容特征；content_url=内容+18 个 URL 特征（默认）')
+                        help='content=原 43 个内容特征；content_url=内容+URL 特征（默认）')
     parser.add_argument('--group', default='content', choices=['none', 'content', 'host'],
                         help='交叉验证分组方式：content(默认) / host / none')
+    parser.add_argument('--augment', action='store_true',
+                        help='并入 augmented_legit.csv（真实合法深层链接样本）')
     parser.add_argument('--compare', nargs=2, metavar=('BEFORE', 'AFTER'))
     args = parser.parse_args()
 
     if args.compare:
         compare(*args.compare)
     else:
-        run_benchmark(tag=args.tag, dedupe=args.dedupe,
-                      features=args.features, group=args.group)
+        run_benchmark(tag=args.tag, dedupe=args.dedupe, features=args.features,
+                      group=args.group, augment=args.augment)
 
 
 if __name__ == '__main__':

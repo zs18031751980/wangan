@@ -1,10 +1,12 @@
 """数据加载、特征构造、7 个模型的训练与评估。
 
 本版本在原项目基础上做了三处改动（原文件备份在 backup_原始版本_20261201/）：
-1. 增加 URL 特征（url_features.py，18 个），解决"1 万条钓鱼页只有 323 种特征向量"的塌缩问题；
+1. 增加 URL 特征（url_features.py，20 个），解决"1 万条钓鱼页只有 323 种特征向量"的塌缩问题；
 2. 用 5 折交叉验证的 out-of-fold 概率，为每个模型选出 F1 最优的判定阈值（model_thresholds）；
 3. 用 F1 作为权重、对数几率（logit）平均得到综合分数，并同样给出最优阈值（ensemble_threshold）。
 """
+
+import os
 
 import numpy as np
 import pandas as pd
@@ -17,7 +19,7 @@ from sklearn.naive_bayes import GaussianNB
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.neural_network import MLPClassifier
 
-from url_features import add_url_features
+from url_features import URL_FEATURE_NAMES, add_url_features
 
 SEED = 42
 K = 5
@@ -30,6 +32,17 @@ legitimate_df = pd.read_csv("structured_data_legitimate.csv")
 phishing_df = pd.read_csv("structured_data_phishing.csv")
 
 df = pd.concat([legitimate_df, phishing_df], axis=0)
+
+# 可选：并入"真实合法深层链接"增强样本（由 augment_legit_data.py 生成）
+AUGMENT_FILE = "augmented_legit.csv"
+augmented_rows = 0
+if os.path.exists(AUGMENT_FILE):
+    _aug = pd.read_csv(AUGMENT_FILE)
+    _aug = _aug[[c for c in df.columns if c in _aug.columns]]
+    _aug = _aug.reindex(columns=df.columns)
+    df = pd.concat([df, _aug], axis=0, ignore_index=True)
+    augmented_rows = len(_aug)
+
 df = df.sample(frac=1, random_state=SEED)      # 固定种子，结果可复现
 df = df.drop_duplicates()                      # 同 URL 同内容的重复抓取只保留一条
 df = add_url_features(df)                      # 追加 URL 特征
@@ -161,14 +174,46 @@ ensemble_metrics = {
 
 
 # --------------------------------------------------------------------------- #
+# Step 6 兜底：仅用 URL 特征的模型
+# 适用场景：目标页面是 JS 动态渲染的 SPA，或被反爬拦截，抓到的 HTML 里没有有效内容，
+# 此时 43 个内容特征全为 0，用完整模型判断会严重误判（实测税务查验平台被判 100% 钓鱼）。
+# --------------------------------------------------------------------------- #
+URL_ONLY_FEATURES = [c for c in FEATURE_NAMES if c in URL_FEATURE_NAMES]
+_x_url = X[URL_ONLY_FEATURES]
+
+_url_proba = np.zeros(len(Y))
+for _tr, _te in folds:
+    _m = RandomForestClassifier(n_estimators=200, random_state=SEED, n_jobs=-1)
+    _m.fit(_x_url.iloc[_tr], Y.iloc[_tr])
+    _url_proba[_te] = _m.predict_proba(_x_url.iloc[_te])[:, 1]
+
+url_only_threshold, url_only_f1 = best_threshold(Y, _url_proba)
+_url_pred = (_url_proba >= url_only_threshold).astype(int)
+url_only_metrics = {
+    'accuracy': accuracy_score(Y, _url_pred),
+    'balanced_accuracy': balanced_accuracy_score(Y, _url_pred),
+    'precision': precision_score(Y, _url_pred, zero_division=0),
+    'recall': recall_score(Y, _url_pred, zero_division=0),
+    'f1': url_only_f1,
+}
+
+url_only_model = RandomForestClassifier(n_estimators=200, random_state=SEED, n_jobs=-1)
+url_only_model.fit(_x_url, Y)
+
+
+
+# --------------------------------------------------------------------------- #
 # 打印训练摘要
 # --------------------------------------------------------------------------- #
 if __name__ == '__main__':
     pd.set_option('display.width', 200)
     print(f"数据：{len(df)} 行 × {len(FEATURE_NAMES)} 个特征"
+          f"（含补充采集的真实合法样本 {augmented_rows} 条）"
           f"（内容 43 + URL {len(FEATURE_NAMES) - 43}），"
           f"钓鱼 {int((Y == 1).sum())} / 合法 {int((Y == 0).sum())}")
     print(df_results.round(4).to_string())
     print('各模型最优判定阈值：', {k: round(v, 2) for k, v in model_thresholds.items()})
     print('综合权重：', {k: round(v, 3) for k, v in ensemble_weights.items()})
     print(f'综合阈值：{ensemble_threshold:.2f}  综合 F1：{ensemble_f1:.4f}')
+    print(f'仅 URL 兜底模型：阈值 {url_only_threshold:.2f}  F1 {url_only_f1:.4f}')
+

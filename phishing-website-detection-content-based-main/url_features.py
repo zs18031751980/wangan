@@ -1,8 +1,8 @@
-"""URL / 域名层面的特征提取（18 个）。
+"""URL / 域名层面的特征提取（20 个）。
 
 背景：原来的 43 个特征全是"网页内容"特征（有没有表单、div 数量等），
 粒度太粗，10524 条钓鱼页只对应 323 种不同的特征向量，模型几乎无法区分。
-这里从 URL 本身再提取 18 个特征，只依赖 CSV 里已有的 URL 列，无需重新抓取网页。
+这里从 URL 本身再提取 20 个特征，只依赖 CSV 里已有的 URL 列，无需重新抓取网页。
 
 注意：这里**没有**使用 `is_https` 和 `brand_in_host` 两个特征，原因如下：
   * is_https：本数据集里合法的 tranco 站点都以 http:// 存储，https 样本只有 602 条且 100% 是钓鱼。
@@ -40,6 +40,23 @@ SENSITIVE_WORDS = {
 
 IP_RE = re.compile(r'^\d{1,3}(?:\.\d{1,3}){3}$')
 
+# 受限顶级域：注册需要资质审核，现实中极少被直接用于钓鱼（但站点被入侵后仍可能被利用，故只做特征、不做硬规则）
+# 常见免费建站 / 静态托管平台：钓鱼常寄生于此（域名本身信誉高，仅靠 URL 结构难以识别）
+HOSTING_PLATFORMS = (
+    '.pages.dev', '.vercel.app', '.github.io', '.gitbook.io', '.web.app',
+    '.firebaseapp.com', '.blogspot.com', '.netlify.app', '.glitch.me',
+    '.herokuapp.com', '.azurewebsites.net', '.workers.dev', '.surge.sh',
+    '.onrender.com', '.fly.dev', '.duckdns.org', '.no-ip.org', '.ngrok.io',
+    '.trycloudflare.com', '.weebly.com', '.wixsite.com', '.godaddysites.com',
+    '.sharepoint.com', '.notion.site', '.mystrikingly.com', '.webflow.io',
+    '.repl.co', '.gitlab.io', '.bitbucket.io', '.readthedocs.io',
+)
+
+RESTRICTED_SUFFIXES = (
+    '.gov', '.edu', '.mil', '.gov.cn', '.edu.cn', '.mil.cn',
+    '.gov.tw', '.edu.tw', '.gov.hk', '.edu.hk', '.gov.mo', '.edu.mo',
+)
+
 URL_FEATURE_NAMES = [
     'url_len',          # URL 总长度
     'host_len',         # 主机名长度
@@ -59,6 +76,8 @@ URL_FEATURE_NAMES = [
     'digit_ratio',      # URL 中数字字符占比
     'url_hyphens',      # 整个 URL 中连字符个数
     'host_entropy',     # 主机名字符熵（随机域名通常更高）
+    'tld_restricted',   # 是否受限顶级域（gov/edu/mil）
+    'hosting_platform', # 是否托管在免费建站/云平台上（pages.dev / vercel.app / github.io 等）
 ]
 
 
@@ -113,12 +132,14 @@ def url_features(url):
         'digit_ratio': sum(ch.isdigit() for ch in u) / max(len(u), 1),
         'url_hyphens': u.count('-'),
         'host_entropy': round(_entropy(host), 4),
+        'tld_restricted': int(any(host.endswith(sfx) for sfx in RESTRICTED_SUFFIXES)),
+        'hosting_platform': int(any(host.endswith(p) for p in HOSTING_PLATFORMS)),
     }
 
 
 
 def add_url_features(df, url_col='URL'):
-    """给 DataFrame 追加 18 个 URL 特征列（返回新对象，不修改入参）。"""
+    """给 DataFrame 追加 20 个 URL 特征列（返回新对象，不修改入参）。"""
     feats = pd.DataFrame([url_features(u) for u in df[url_col]],
                          index=df.index, columns=URL_FEATURE_NAMES)
     return pd.concat([df, feats], axis=1)

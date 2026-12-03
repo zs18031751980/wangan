@@ -1,0 +1,43 @@
+{
+  "run_id": "20261203_220316_v4_cn_augmented",
+  "timestamp": "2026-12-03T22:03:16",
+  "tag": "v4_cn_augmented",
+  "features": "content_url",
+  "group": "content",
+  "dedupe": "url",
+  "augment": true,
+  "dataset": {
+    "rows": 27803,
+    "features": 62,
+    "phishing": 10524,
+    "legitimate": 17279,
+    "positive_rate": 0.3785,
+    "n_groups": 16173
+  },
+  "protocol": {
+    "seed": 42,
+    "test_size": 0.2,
+    "cv_folds": 5,
+    "primary_metric": "f1_best",
+    "threshold_scan": [
+      0.02,
+      0.9799999999999999,
+      0.01
+    ]
+  },
+  "versions": {
+    "python": "3.13.5",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.9.1"
+  },
+  "models": {
+    "NB": "Gaussian Naive Bayes",
+    "SVM": "Support Vector Machine",
+    "DT": "Decision Tree",
+    "RF": "Random Forest",
+    "AB": "AdaBoost",
+    "NN": "Neural Network",
+    "KN": "K-Neighbours"
+  }
+}
