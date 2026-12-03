@@ -5,6 +5,7 @@ import pandas as pd
 import feature_extraction as fe
 from url_features import url_feature_vector, url_features, URL_FEATURE_NAMES
 from risk_rules import page_signals, rule_check
+from external_signals import cert_age_days
 from bs4 import BeautifulSoup
 import requests as re
 import matplotlib
@@ -223,6 +224,8 @@ if st.button('开始检测'):
         rule_hit = False
         rule_reasons = []
         _url_feat = url_features(target)
+        _host = (target.split('//')[-1].split('/')[0]).split(':')[0].lower()
+        _cert_days = cert_age_days(_host)
         # 训练集的合法样本都是"裸域名首页"（无路径、2 级域名），深层链接/多级子域可能被偏严地判为钓鱼
         deep_url = _url_feat['path_depth'] > 0 or _url_feat['host_labels'] > 2
         # 处理过程实时显示：获取网页 -> 提取特征 -> 7 个模型分别预测 -> 汇总
@@ -309,6 +312,9 @@ if st.button('开始检测'):
                     st.success(f'该网页看起来是合法网站，可信度约 {(1 - p_url) * 100:.1f}%'
                                f'（未达到仅 URL 模型的判定阈值 {url_thr:.2f}）。')
                     st.balloons()
+                    if _cert_days is not None and _cert_days <= 3:
+                        st.warning(f'外部信号：该站点 TLS 证书仅 {_cert_days} 天前签发。'
+                                   '2026 年实时钓鱼样本中 53% 的证书不足 3 天，合法站点仅 1.4%，建议人工复核。')
 
                 st.caption(
                     f'仅 URL 模型（Random Forest，{len(URL_FEATURE_NAMES)} 个 URL 特征）的 5 折交叉验证：'
@@ -342,9 +348,16 @@ if st.button('开始检测'):
                     if rule_hit:
                         st.warning('但规则层发现可疑结构，模型结论可能偏乐观，建议人工复核：'
                                    + '；'.join(rule_reasons) + '。')
+                    if _cert_days is not None and _cert_days <= 3:
+                        st.warning(f'外部信号：该站点 TLS 证书仅 {_cert_days} 天前签发。'
+                                   '2026 年实时钓鱼样本中 53% 的证书不足 3 天，合法站点仅 1.4%，建议人工复核。')
 
-                with st.expander('规则层检查（与模型并行，不参与训练）'):
+                with st.expander('规则层 / 外部信号（与模型并行，不参与训练）'):
                     _s = _sig
+                    st.write({'TLS 证书签发天数': f'{_cert_days} 天' if _cert_days is not None else '获取失败'})
+                    if _cert_days is not None and _cert_days < 30:
+                        st.caption('证书 30 天内新签发。钓鱼站点常使用新证书，但正规站点（如 Let\'s Encrypt 自动续期）也常见，'
+                                   '仅作参考，不作为判定依据。')
                     st.write({
                         '托管在免费平台': '是' if _s['platform_hosted'] else '否',
                         '含密码输入框': '是' if _s['has_password'] else '否',

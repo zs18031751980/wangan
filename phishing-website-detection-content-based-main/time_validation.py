@@ -23,6 +23,7 @@ import concurrent.futures as futures
 import os
 import warnings
 from collections import Counter
+from urllib.parse import urlsplit
 
 import numpy as np
 import pandas as pd
@@ -32,6 +33,7 @@ from urllib3 import disable_warnings
 from urllib3.exceptions import InsecureRequestWarning
 
 import feature_extraction as fe
+from external_signals import cert_age_days
 from risk_rules import page_signals, rule_check
 from url_features import url_feature_vector, URL_FEATURE_NAMES
 
@@ -109,6 +111,9 @@ def main():
     url_thr = float(ml.url_only_threshold)
     rf = ml.models['RF']
 
+    def host_of(u):
+        return (urlsplit(u).hostname or '').lower()
+
     def judge(url):
         content = fetch(url)
         if content is None:
@@ -117,13 +122,14 @@ def main():
             p = float(ml.url_only_model.predict_proba(row)[0, 1])
             return {'url': url, 'fetched': 0, 'content_ok': 0, 'mode': 'url_only',
                     'prob': p, 'threshold': url_thr, 'verdict': int(p >= url_thr),
-                    'rule_hit': 0, 'rule_reasons': ''}
+                    'rule_hit': 0, 'rule_reasons': '',
+                    'cert_age_days': cert_age_days(host_of(url))}
         try:
             values, content_ok = build_vector(content, url)
         except Exception:
             return {'url': url, 'fetched': 1, 'content_ok': 0, 'mode': 'error',
                     'prob': np.nan, 'threshold': np.nan, 'verdict': 0,
-                    'rule_hit': 0, 'rule_reasons': ''}
+                    'rule_hit': 0, 'rule_reasons': '', 'cert_age_days': None}
 
         # 规则层（与 App 一致）
         try:
@@ -143,9 +149,11 @@ def main():
             p = float(ml.url_only_model.predict_proba(row)[0, 1])
             thr = url_thr
             mode = 'url_only'
+        cert_days = cert_age_days(host_of(url))
         return {'url': url, 'fetched': 1, 'content_ok': int(content_ok), 'mode': mode,
                 'prob': p, 'threshold': thr, 'verdict': int(p >= thr),
-                'rule_hit': rule_hit, 'rule_reasons': '；'.join(reasons)}
+                'rule_hit': rule_hit, 'rule_reasons': '；'.join(reasons),
+                'cert_age_days': cert_days}
 
     rows = []
     with futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -191,6 +199,14 @@ def main():
             legit_rule_n = len(res)
             legit_rule_fpr = float(np.mean(res))
 
+        legit_certs = [d for d in (cert_age_days(host_of(u)) for u in legit_urls) if d is not None]
+        legit_cert_median = float(np.median(legit_certs)) if legit_certs else float('nan')
+        legit_cert_new = float(np.mean([d < 30 for d in legit_certs])) if legit_certs else float('nan')
+
+    certs = [d for d in phish.get('cert_age_days', []) if pd.notna(d)]
+    cert_median = float(np.median(certs)) if certs else float('nan')
+    cert_new_ratio = float(np.mean([d < 30 for d in certs])) if certs else float('nan')
+
     # ---------- 统计 ----------
     reachable = phish[phish['fetched'] == 1]
     summary = {
@@ -208,6 +224,11 @@ def main():
         '近期合法误报率(模型)': legit_fpr,
         '近期合法规则层样本数': legit_rule_n,
         '近期合法误报率(规则层)': legit_rule_fpr,
+        '钓鱼证书样本数': len(certs),
+        '钓鱼证书年龄中位数(天)': cert_median,
+        '钓鱼证书<30天占比': cert_new_ratio,
+        '合法证书年龄中位数(天)': legit_cert_median if args.legit_fetch > 0 else float('nan'),
+        '合法证书<30天占比': legit_cert_new if args.legit_fetch > 0 else float('nan'),
     }
 
     print('\n' + '=' * 60)

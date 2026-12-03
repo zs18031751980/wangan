@@ -1,8 +1,8 @@
-"""URL / 域名层面的特征提取（20 个）。
+"""URL / 域名层面的特征提取（24 个）。
 
 背景：原来的 43 个特征全是"网页内容"特征（有没有表单、div 数量等），
 粒度太粗，10524 条钓鱼页只对应 323 种不同的特征向量，模型几乎无法区分。
-这里从 URL 本身再提取 20 个特征，只依赖 CSV 里已有的 URL 列，无需重新抓取网页。
+这里从 URL 本身再提取 24 个特征，只依赖 CSV 里已有的 URL 列，无需重新抓取网页。
 
 注意：这里**没有**使用 `is_https` 和 `brand_in_host` 两个特征，原因如下：
   * is_https：本数据集里合法的 tranco 站点都以 http:// 存储，https 样本只有 602 条且 100% 是钓鱼。
@@ -36,6 +36,12 @@ SENSITIVE_WORDS = {
     'login', 'signin', 'verify', 'secure', 'account', 'update', 'confirm',
     'password', 'wallet', 'auth', 'banking', 'unlock', 'billing', 'invoice',
     'recovery', 'support', 'service',
+}
+
+COMMON_SUBDOMAINS = {
+    'www', 'm', 'mobile', 'wap', 'api', 'cdn', 'static', 'img', 'image', 'images',
+    'assets', 'media', 'blog', 'shop', 'mail', 'app', 'admin', 'login', 'passport',
+    'news', 'video', 'docs', 'help', 'support', 'download', 'open', 'dev', 'test',
 }
 
 IP_RE = re.compile(r'^\d{1,3}(?:\.\d{1,3}){3}$')
@@ -78,6 +84,10 @@ URL_FEATURE_NAMES = [
     'host_entropy',     # 主机名字符熵（随机域名通常更高）
     'tld_restricted',   # 是否受限顶级域（gov/edu/mil）
     'hosting_platform', # 是否托管在免费建站/云平台上（pages.dev / vercel.app / github.io 等）
+    'sub_len',          # 子域部分（去掉可注册域名）的长度
+    'sub_entropy',      # 子域字符熵（随机生成的子域更高）
+    'sub_digit_ratio',  # 子域中数字占比
+    'sub_common',       # 是否为常见子域（www / m / api / static 等）
 ]
 
 
@@ -111,6 +121,8 @@ def url_features(url):
 
     labels = host.split('.') if host else []
     tld = labels[-1] if len(labels) >= 2 else ''
+    sub = '.'.join(labels[:-2]) if len(labels) > 2 else ''
+    sub_first = sub.split('.')[0] if sub else ''
     lower_u = u.lower()
 
     return {
@@ -134,12 +146,16 @@ def url_features(url):
         'host_entropy': round(_entropy(host), 4),
         'tld_restricted': int(any(host.endswith(sfx) for sfx in RESTRICTED_SUFFIXES)),
         'hosting_platform': int(any(host.endswith(p) for p in HOSTING_PLATFORMS)),
+        'sub_len': len(sub),
+        'sub_entropy': round(_entropy(sub), 4),
+        'sub_digit_ratio': (sum(ch.isdigit() for ch in sub) / len(sub)) if sub else 0.0,
+        'sub_common': int(sub_first in COMMON_SUBDOMAINS) if sub else 0,
     }
 
 
 
 def add_url_features(df, url_col='URL'):
-    """给 DataFrame 追加 20 个 URL 特征列（返回新对象，不修改入参）。"""
+    """给 DataFrame 追加 24 个 URL 特征列（返回新对象，不修改入参）。"""
     feats = pd.DataFrame([url_features(u) for u in df[url_col]],
                          index=df.index, columns=URL_FEATURE_NAMES)
     return pd.concat([df, feats], axis=1)
