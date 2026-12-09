@@ -21,6 +21,25 @@ CHART = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'docs', '图_v1
 
 SECTIONS = ['研究背景', '架构设计', '关键技术', '实验结果', '总结展望']
 
+LABEL_MAP = {'绪论背景': SECTIONS[0], '研究思路': SECTIONS[1],
+             '关键技术难点': SECTIONS[2], '研究成果': SECTIONS[3],
+             '论文总结': SECTIONS[4]}
+
+
+def cleanup_labels(shapes):
+    """模板的旧导航文字可能藏在组合形状里，递归替换成我们的章节名。"""
+    for sh in shapes:
+        if sh.shape_type == MSO_SHAPE_TYPE.GROUP:
+            cleanup_labels(sh.shapes)
+        elif sh.has_text_frame:
+            t = sh.text_frame.text.strip()
+            if t in LABEL_MAP:
+                set_text(sh, LABEL_MAP[t])
+
+
+def set_text_safe(sh, text):
+    set_text(sh, text)
+
 
 # --------------------------------------------------------------------------- #
 # 文本工具：只替换 run 文本，保留模板的字号/字体/颜色
@@ -275,11 +294,11 @@ def main():
             for r in sh.text_frame.paragraphs[0].runs:
                 r.font.size = Pt(38)
         elif '西安建筑科技大学答辩模版' in t:
-            set_text(sh, '毕业设计答辩')
+            set_text(sh, '课程作业汇报')
             for r in sh.text_frame.paragraphs[0].runs:
                 r.font.size = Pt(18)
-        elif t.startswith('答辩人'):
-            set_text(sh, '答辩人：__________')
+        elif t.startswith('答辩人') or t.startswith('姓名'):
+            set_text(sh, '姓名：__________')
             for r in sh.text_frame.paragraphs[0].runs:
                 r.font.size = Pt(14)
         elif t.startswith('指导老师'):
@@ -320,10 +339,14 @@ def main():
             elif 'THEORY OF MOOD' in t:
                 set_text(sh, en)
             elif '四川师范大学' in t:
-                set_text(sh, '西安建筑科技大学 / 毕业设计答辩')
+                set_text(sh, '西安建筑科技大学 / 课程作业汇报')
+        cleanup_labels(slide.shapes)
 
     # ---------------- 致谢页 ----------------
     thanks = prs.slides[26]
+    for sh in thanks.shapes:
+        if sh.has_text_frame and '感谢各位专家老师' in sh.text_frame.text:
+            set_text(sh, '感谢各位老师批评指正')
     for sh in thanks.shapes:
         if not sh.has_text_frame:
             continue
@@ -332,8 +355,8 @@ def main():
             set_text(sh, '西安建筑科技大学')
             for r in sh.text_frame.paragraphs[0].runs:
                 r.font.size = Pt(14)
-        elif t.startswith('答辩人'):
-            set_text(sh, '答辩人：')
+        elif t.startswith('答辩人') or t.startswith('姓名'):
+            set_text(sh, '姓名：')
             for r in sh.text_frame.paragraphs[0].runs:
                 r.font.size = Pt(16)
         elif t.startswith('指导老师'):
@@ -349,6 +372,7 @@ def main():
 
     for slide, (sec, title, sub, bullets, note) in zip(new_slides, ALL_CONTENT):
         set_nav(slide, sec)
+        cleanup_labels(slide.shapes)
 
         # 标题：加宽并固定字号，避免长标题换行
         title_shape = find_shape(slide, '单击此处添加标题')
