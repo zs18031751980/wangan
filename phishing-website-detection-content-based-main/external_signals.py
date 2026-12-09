@@ -37,7 +37,7 @@ def cert_age_days(host, timeout=6):
         finally:
             os.unlink(path)
         not_before = datetime.datetime.strptime(info['notBefore'], '%b %d %H:%M:%S %Y %Z')
-        return max((datetime.datetime.utcnow() - not_before).days, 0)
+        return max((datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - not_before).days, 0)
     except Exception:
         return None
 

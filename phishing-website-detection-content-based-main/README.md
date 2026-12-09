@@ -1,121 +1,82 @@
-# Phishing Website Detection — Content-Based ML Pipeline
+# 钓鱼网站检测系统（内容 + URL 特征）
 
-End-to-end machine learning pipeline for detecting phishing websites using 
-HTML content-based features. Covers data collection, feature engineering, 
-model training, and evaluation across five classifiers.
+基于机器学习的钓鱼网站检测：抓取网页 → 提取 43 个内容特征 + 24 个 URL 特征 →
+7 个模型打分 → 概率校准与风险分级。**训练与在线推理分离**，采集经过 SSRF 防护。
 
-> Related publication: Korkmaz, M., Kocyigit, E. et al. (2022). *A hybrid 
-> phishing detection system using deep learning-based URL and content analysis.* 
-> Elektronika ir Elektrotechnika, 28(5).
+> 本项目源自 `phishing-website-detection-content-based`（基于内容特征的钓鱼网站检测），
+> 在此基础上完成了特征、评估、安全与工程化改造，详见 `docs/项目优化报告_v7.md`。
 
----
-
-## Pipeline overview
-
-<pre>
-Phishing URLs (PhishTank)       Legitimate URLs (Tranco)
-        │                                │
-        └──────────┬─────────────────────┘
-                   ▼
-          data_collector.py
-          (HTTP requests + BeautifulSoup)
-                   │
-                   ▼
-        feature_extraction.py
-        (HTML tag-based features → numerical vectors)
-                   │
-                   ▼
-     structured_data_phishing.csv
-     structured_data_legitimate.csv
-                   │
-                   ▼
-          machine_learning.py
-          (train / evaluate / compare)
-                   │
-                   ▼
-        Results + confusion matrices
-</pre>
-
----
-
-## Features extracted
-
-Content-based features parsed directly from HTML — no URL or domain signals:
-
-- Presence and counts of HTML tags (`<form>`, `<iframe>`, `<script>`, `<a>`, etc.)
-- External resource ratios (scripts, images, links)
-- Form action attributes and submission targets
-- Favicon and redirect indicators
-- 30+ binary and quantitative features per page
-
-## Models & results
-
-Five classifiers trained with 5-fold cross-validation:
-
-| Model | Accuracy | Precision | Recall |
-|---|---|---|---|
-| Random Forest | ~97% | ~97% | ~97% |
-| AdaBoost | ~96% | ~96% | ~96% |
-| Decision Tree | ~95% | ~95% | ~95% |
-| Naive Bayes | ~94% | ~93% | ~95% |
-| SVM | ~93% | ~93% | ~93% |
-
-> Naive Bayes achieves the best recall — minimising false negatives 
-> (missed phishing pages) at the cost of slightly lower precision.
-
-## Dataset
-
-| Source | Type | Size |
-|---|---|---|
-| [PhishTank](https://phishtank.org) | Phishing URLs | ~10k |
-| [Tranco List](https://tranco-list.eu) | Legitimate URLs | ~10k |
-
-Pre-collected structured data included: `structured_data_phishing.csv` 
-and `structured_data_legitimate.csv`. To rebuild from fresh URLs, run 
-`data_collector.py` with your own URL lists.
-
-## Quickstart
+## 快速开始
 
 ```bash
-git clone https://github.com/emre-kocyigit/phishing-website-detection-content-based.git
-cd phishing-website-detection-content-based
-pip install -r requirements.txt
+# 1. 环境（Python 3.13）
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+
+# 2. 离线训练（生成 artifacts/model.joblib）
+.venv/bin/python training.py
+
+# 3. 启动在线服务
+.venv/bin/streamlit run app.py
+
+# 4. 测试
+.venv/bin/python -m pytest tests -q
 ```
 
-**Run feature extraction** (on your own URL list):
+可选组件：
+
 ```bash
-python data_collector.py
-python feature_extraction.py
+# 动态页面渲染（JS 单页应用）
+.venv/bin/playwright install chromium
+
+# 实时样本评估（需要 feed_cache.txt 或网络）
+.venv/bin/python evaluate_live.py --limit 200 --legit 100
 ```
 
-**Train and evaluate models:**
-```bash
-python machine_learning.py
-```
+## 目录结构
 
-**Flask app** (predict a single URL):
-```bash
-python app.py
-# visit http://localhost:5000
-```
+| 文件 | 职责 |
+|---|---|
+| `app.py` | Streamlit 界面：风险分级、依据、建议、模型明细、特征贡献 |
+| `predictor.py` | 在线推理：加载模型 → 安全采集 → 特征 → 校准 → 规则 → 解释 |
+| `fetcher.py` | **安全采集**：SSRF 防护、HTTPS 校验、超时/大小/重定向/类型限制 |
+| `renderer.py` | 可选动态渲染（Playwright），按需启用并做资源隔离与拦截 |
+| `feature_spec.py` | 特征规范：名称/顺序/维度统一（43 内容 + 24 URL = 67） |
+| `features.py` / `feature_extraction.py` | 43 个内容特征（已修复 `<img>` / `<image>` 口径） |
+| `url_features.py` | 24 个 URL 特征（可疑/受限顶级域、托管平台、子域熵等） |
+| `risk_rules.py` | 规则层：平台托管、跨域表单、品牌词不匹配、密码框 |
+| `external_signals.py` | 运行时外部信号：TLS 证书签发天数 |
+| `explain.py` | 特征贡献解释（SHAP，缺失时退回近似） |
+| `dataset.py` / `training.py` | 数据集构建、离线训练与独立测试集评估 |
+| `artifacts/` | 模型文件与版本元数据（`model.joblib` / `model_meta.json`） |
+| `tests/` | pytest 单元测试（采集安全、特征、规则、推理） |
+| `evaluate_live.py` | 实时样本评估（OpenPhish feed + 近期合法站点） |
+| `benchmark.py` | 历史基准脚本（分组 CV、阈值扫描、结果存档） |
 
-## Project structure
+## 安全设计
 
-```
-├── data_collector.py        # Collects HTML content from URLs
-├── feature_extraction.py    # Extracts content-based features
-├── features.py              # Feature definitions
-├── machine_learning.py      # Model training, K-fold CV, evaluation
-├── app.py                   # Flask prediction interface
-├── structured_data_*.csv    # Pre-built datasets (ready to use)
-└── requirements.txt
-```
+- **SSRF**：仅允许 http/https；拒绝用户名/口令、内网/环回/链路本地/保留地址、
+  危险端口与 `.local/.internal` 等后缀；**重定向逐跳校验**；
+- **TLS**：固定 `verify=True`，不再提供关闭开关；
+- **资源限制**：连接/读取超时、2 MB 响应上限、最多 3 次重定向、仅接受 HTML/XML；
+- **浏览器渲染**（可选）：阻断图片/字体/媒体，拦截非 http(s) 与内网请求；
+- 已知限制：DNS 解析与建连之间存在 TOCTOU 窗口，生产环境建议固定 IP 或出口代理。
 
-## Tech stack
+## 评估协议
 
-`Python` `Scikit-learn` `BeautifulSoup` `Pandas` `Flask` `Matplotlib`
+- 按**可注册域名**分组划分独立测试集（同一站点不跨集合）；
+- 阈值与概率校准只在训练集内部的 out-of-fold 预测上选择，测试集不参与任何选择；
+- 指标：Precision / Recall / F1 / PR-AUC / ROC-AUC / 混淆矩阵；
+- `training.py` 输出 `artifacts/training_report.csv` 与元数据，不做任何结果美化。
 
----
+## 版本管理
 
-*Part of a broader research programme on cyberthreat detection. 
-See also: [content-based-feature-extraction](https://github.com/emre-kocyigit/content-based-feature-extraction)*
+`config.py` 中定义 `FEATURE_VERSION` / `MODEL_VERSION` / `THRESHOLD_VERSION`；
+模型元数据记录版本与特征顺序，版本不匹配时 `predictor` 直接拒绝加载。
+
+## 文档
+
+- `docs/项目优化报告_v7.md`：架构、改动清单、算法调整、测试结果、前后对比、遗留问题
+- `优化说明.md`：历史优化记录（v1–v6）
+- `优化工作归档.md`：汇报素材
+- `测试数据前后对照.md`：各版本指标对照

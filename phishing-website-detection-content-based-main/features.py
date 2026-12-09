@@ -35,12 +35,14 @@ def has_button(soup):
         return 0
 
 
+# 统一的图片标签计数：<img> 与历史别名 <image> 一起统计，避免两个特征口径不一致
+def _count_image_tags(soup):
+    return len(soup.find_all(["img", "image"]))
+
+
 # has_image
 def has_image(soup):
-    if len(soup.find_all("image")) == 0:
-        return 0
-    else:
-        return 1
+    return 1 if _count_image_tags(soup) > 0 else 0
 
 
 # has_submit
@@ -117,9 +119,9 @@ def number_of_buttons(soup):
     return len(soup.find_all("button"))
 
 
-# number_of_images
+# number_of_images（<img>/<image> 标签 + <meta> 声明的图片）
 def number_of_images(soup):
-    image_tags = len(soup.find_all("image"))
+    image_tags = _count_image_tags(soup)
     count = 0
     for meta in soup.find_all("meta"):
         if meta.get("type") or meta.get("name") == "image":
@@ -243,9 +245,9 @@ def number_of_a(soup):
     return len(soup.find_all("a"))
 
 
-# number of img
+# number of img（与上面保持同一口径：img + image）
 def number_of_img(soup):
-    return len(soup.find_all("img"))
+    return _count_image_tags(soup)
 
 
 # number of div class

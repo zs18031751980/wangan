@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.DS_Store
+
+# 运行期生成的大文件（模型产物按需提交，见 README）
+*.log
