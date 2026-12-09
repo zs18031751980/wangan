@@ -2,7 +2,7 @@
   "model_version": "v7.0",
   "feature_version": "v7",
   "threshold_version": "v7.0",
-  "trained_at": "2026-12-09T20:14:42",
+  "trained_at": "2026-12-10T03:31:52",
   "seed": 42,
   "n_splits": 5,
   "test_size": 0.2,
@@ -292,5 +292,18 @@
       "tp": 2111
     }
   },
-  "url_feature_count": 24
+  "url_feature_count": 24,
+  "risk_policy": {
+    "cost_threshold": 0.01,
+    "cost_fn": 10.0,
+    "cost_fp": 1.0,
+    "risk_high": 0.65,
+    "risk_low": 0.25,
+    "precision_at_high": 0.9679,
+    "recall_at_high": 0.9884,
+    "fpr_at_low": 0.02,
+    "recall_at_cost": 0.9913,
+    "precision_at_cost": 0.9495
+  },
+  "risk_policy_degenerate": true
 }

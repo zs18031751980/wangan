@@ -21,8 +21,13 @@ import numpy as np
 import pandas as pd
 from bs4 import BeautifulSoup
 
+import json
+
 import config
+import domain_intel
 import renderer
+import risk_policy
+import signals_store
 from explain import top_features
 from external_signals import cert_age_days
 from feature_spec import ALL_FEATURE_NAMES, build_feature_frame
@@ -48,7 +53,8 @@ class Prediction:
     used_renderer: bool = False
     content_ok: bool = False
     basis: str = "full"                      # full / url_only
-    probability: float = float("nan")        # 校准后的钓鱼概率（页面视角）
+    probability: float = float("nan")        # 校准后的钓鱼概率（页面视角，用于展示）
+    raw_score: float = float("nan")           # 未校准的集成分数（用于风险分档）
     url_probability: float = float("nan")    # 仅 URL 视角的校准概率
     risk_level: str = "uncertain"            # high / low / uncertain
     model_rows: list = field(default_factory=list)
@@ -58,6 +64,7 @@ class Prediction:
     explanations: list = field(default_factory=list)
     explanation_method: str = ""
     conflict: bool = False                   # 页面视角与域名视角冲突
+    domain_intel: dict = field(default_factory=dict)
     error: str | None = None
     elapsed_ms: int = 0
 
@@ -88,6 +95,14 @@ class Predictor:
         self.url_ensemble_calibrator = bundle.get("url_ensemble_calibrator")
         self.meta = bundle.get("meta", {})
         self.reference = bundle.get("feature_reference", {})
+        self.policy = bundle.get("risk_policy") or {}
+        policy_path = os.path.join(config.ARTIFACT_DIR, "risk_policy.json")
+        if os.path.exists(policy_path):
+            try:
+                with open(policy_path, encoding="utf-8") as f:
+                    self.policy = json.load(f)
+            except Exception:
+                pass
 
         if self.meta.get("feature_version") != config.FEATURE_VERSION:
             raise RuntimeError(
@@ -225,14 +240,19 @@ class Predictor:
                     and abs(prob - url_prob) > 0.4)
         result.conflict = bool(conflict)
 
+        result.raw_score = float(ens_raw)
         if conflict:
             result.risk_level = "uncertain"
-        elif prob >= RISK_HIGH:
-            result.risk_level = "high"
-        elif prob <= RISK_LOW:
-            result.risk_level = "low"
         else:
-            result.risk_level = "uncertain"
+            # 分档分数与阈值口径必须一致：
+            # 外部标定的策略（score=calibrated）用校准概率；否则用未校准集成分数
+            if (self.policy or {}).get("score") == "calibrated":
+                score = prob
+            else:
+                score = float(ens_raw)
+            result.risk_level = risk_policy.classify(score, self.policy or None,
+                                                     default_high=RISK_HIGH,
+                                                     default_low=RISK_LOW)
 
         result.model_rows = [
             {
@@ -257,6 +277,14 @@ class Predictor:
         host = (urlsplit(final_url).hostname or "").lower()
         result.cert_age_days = cert_age_days(host)
 
+        # 风险不确定时才调用域名情报（RDAP 多源 + 证书兜底），避免额外延迟
+        if result.risk_level == "uncertain":
+            try:
+                domain = ".".join(host.split(".")[-2:]) if host else ""
+                result.domain_intel = domain_intel.lookup(domain) if domain else {}
+            except Exception:
+                result.domain_intel = {}
+
         # 解释（只用 RF，避免开销）
         try:
             rf = self.models.get("RF")
@@ -271,4 +299,8 @@ class Predictor:
             pass
 
         result.elapsed_ms = int((time.perf_counter() - started) * 1000)
+        try:
+            signals_store.record(result)
+        except Exception:
+            pass
         return result

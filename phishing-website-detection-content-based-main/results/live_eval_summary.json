@@ -1,12 +1,13 @@
 {
   "model_version": "v7.0",
-  "phishing_total": 176,
-  "phishing_fetched": 176,
-  "legit_total": 89,
-  "legit_fetched": 89,
-  "detection_rate@0.5": 0.9375,
-  "detection_rate_high": 0.9147727272727273,
+  "phishing_total": 109,
+  "phishing_fetched": 109,
+  "legit_total": 56,
+  "legit_fetched": 56,
+  "detection_rate@0.5": 0.926605504587156,
+  "detection_rate_high(策略阈值)": 0.944954128440367,
+  "detection_rate_uncertain": 0.05504587155963303,
   "false_positive_rate@0.5": 0.0,
-  "false_positive_rate_high": 0.0,
-  "avg_elapsed_ms": 3744.7933333333335
+  "false_positive_rate_high(策略阈值)": 0.03571428571428571,
+  "avg_elapsed_ms": 3433.5777777777776
 }

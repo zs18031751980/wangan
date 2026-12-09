@@ -12,10 +12,15 @@ streamlit==1.67.0
 urllib3==2.8.0
 
 # 可选：模型解释
-shap==0.50.0
+shap==0.54.1
 
 # 可选：动态页面渲染（安装后还需执行 `.venv/bin/playwright install chromium`）
-playwright==1.56.0
+playwright==1.65.3
+
+# 服务化（HTTP API）
+fastapi==0.166.0
+uvicorn==0.55.0
+httpx==0.29.0
 
 # 测试
-pytest==9.0.1
+pytest==9.2.0

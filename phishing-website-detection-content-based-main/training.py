@@ -38,6 +38,7 @@ from sklearn import svm, tree
 import config
 from dataset import describe, host_of, load_dataset
 from feature_spec import ALL_FEATURE_NAMES
+from risk_policy import derive_policy
 from risk_rules import registrable_domain
 
 MODEL_FACTORIES = {
@@ -227,6 +228,18 @@ def train(df, *, test_size=0.2, n_splits=5, seed=config.SEED, out_dir=config.ART
         "fit_seconds": float("nan"),
     })
 
+    # ---------------- 按业务代价标定风险阈值（只用训练集 OOF） ----------------
+    # 用**未校准**的集成分数推导阈值：校准后的 isotonic 输出过于两极，
+    # 会让三个边界塌缩到同一个很小值（实测 0.04），失去分档意义。
+    ens_oof_prob = 1 / (1 + np.exp(-ens_oof))
+    policy = derive_policy(y_tr, ens_oof_prob, cost_fn=10.0, cost_fp=1.0,
+                           target_precision=0.95, target_fpr=0.01)
+    if policy.risk_high - policy.risk_low < 0.1:      # 退化保护：回退到经验值并标记
+        policy.risk_low, policy.risk_high = 0.25, 0.65
+        policy_degenerate = True
+    else:
+        policy_degenerate = False
+
     report = pd.DataFrame(rows)
 
     os.makedirs(out_dir, exist_ok=True)
@@ -255,6 +268,8 @@ def train(df, *, test_size=0.2, n_splits=5, seed=config.SEED, out_dir=config.ART
         "ensemble_metrics_calibrated": ens_metrics_cal,
         "url_ensemble_metrics": url_metrics,
         "url_feature_count": len(URL_COLS),
+        "risk_policy": policy.as_dict(),
+        "risk_policy_degenerate": policy_degenerate,
     }
 
     bundle = {
@@ -264,6 +279,8 @@ def train(df, *, test_size=0.2, n_splits=5, seed=config.SEED, out_dir=config.ART
         "ensemble_weights": weights,
         "ensemble_threshold": ens_thr,
         "ensemble_calibrator": ens_cal,
+        "risk_policy": policy.as_dict(),
+        "risk_policy_degenerate": policy_degenerate,
         "url_models": url_models,
         "url_thresholds": url_thresholds,
         "url_calibrators": url_calibrators,

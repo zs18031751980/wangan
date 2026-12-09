@@ -104,9 +104,10 @@ def main():
         "legit_total": int(len(lg)),
         "legit_fetched": int((lg["error"] == "").sum()),
         "detection_rate@0.5": float((ph["probability"] >= 0.5).mean()) if len(ph) else None,
-        "detection_rate_high": float((ph["risk_level"] == "high").mean()) if len(ph) else None,
+        "detection_rate_high(策略阈值)": float((ph["risk_level"] == "high").mean()) if len(ph) else None,
+        "detection_rate_uncertain": float((ph["risk_level"] == "uncertain").mean()) if len(ph) else None,
         "false_positive_rate@0.5": float((lg["probability"] >= 0.5).mean()) if len(lg) else None,
-        "false_positive_rate_high": float((lg["risk_level"] == "high").mean()) if len(lg) else None,
+        "false_positive_rate_high(策略阈值)": float((lg["risk_level"] == "high").mean()) if len(lg) else None,
         "avg_elapsed_ms": float(df["elapsed_ms"].mean()),
     }
 

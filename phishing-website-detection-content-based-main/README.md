@@ -74,9 +74,55 @@ python3 -m venv .venv
 `config.py` 中定义 `FEATURE_VERSION` / `MODEL_VERSION` / `THRESHOLD_VERSION`；
 模型元数据记录版本与特征顺序，版本不匹配时 `predictor` 直接拒绝加载。
 
+## HTTP API（服务化）
+
+```bash
+.venv/bin/uvicorn api:app --host 127.0.0.1 --port 8000
+
+curl http://127.0.0.1:8000/health
+curl -X POST http://127.0.0.1:8000/predict -H 'Content-Type: application/json' \
+     -d '{"url":"https://example.com"}'
+curl -X POST http://127.0.0.1:8000/scan -H 'Content-Type: application/json' \
+     -d '{"url":"https://example.com"}'          # 返回 202 + task_id
+curl http://127.0.0.1:8000/scan/<task_id>
+curl -X POST http://127.0.0.1:8000/feedback -H 'Content-Type: application/json' \
+     -d '{"url":"https://example.com","predicted":"low","user_label":1,"comment":"漏报"}'
+```
+
+服务治理（`service.py`）：
+
+- 令牌桶限流（默认 20 req/s、突发 40，按客户端 IP）；
+- 检测结果 TTL 缓存（默认 300 秒，LRU 1024）；
+- 有界任务队列（默认 2 线程、队列 64），满队列返回 429；
+- `/health` 返回模型版本、计数器、缓存与队列状态；
+- 轮转日志 `logs/service.log`。
+
+## 安全采集与沙箱
+
+- 防护：SSRF（内网/环回/保留地址、危险端口、内网后缀）、逐跳重定向校验、超时、
+  2 MB 上限、仅 HTML/XML、强制 TLS 校验；
+- **固定 IP 建连**：直连环境先解析并校验 IP，再连该 IP，TLS 用域名做 SNI、Host 头保持域名，
+  消除 DNS TOCTOU；配置代理时走代理并在文档中注明边界；
+- 动态渲染默认进程内运行；具备 Docker 时可用 `sandbox.py` 的隔离模式
+  （只读根、非 root、限制 CPU/内存/PID、`--cap-drop ALL`）。
+
+## 持续学习
+
+```bash
+# 反馈入库（默认 data/feedback.db）
+.venv/bin/python -c "import feedback; print(feedback.stats())"
+
+# 人工审核后导出已确认样本
+.venv/bin/python -c "import feedback; print(feedback.export_confirmed())"
+
+# 模型注册与上线门禁（F1≥0.95、误报率≤0.02、指标齐全）
+.venv/bin/python -c "import model_registry as r; print(r.list_versions())"
+```
+
 ## 文档
 
-- `docs/项目优化报告_v7.md`：架构、改动清单、算法调整、测试结果、前后对比、遗留问题
+- `docs/项目优化报告_v7.md`：v7 架构、改动清单、算法调整、测试结果、前后对比、遗留问题
+- `docs/阶段三优化报告_v8.md`：固定 IP 建连、Docker 沙箱、服务治理与 API、阈值标定、持续学习
 - `优化说明.md`：历史优化记录（v1–v6）
 - `优化工作归档.md`：汇报素材
 - `测试数据前后对照.md`：各版本指标对照
