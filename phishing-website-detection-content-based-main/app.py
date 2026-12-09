@@ -97,7 +97,6 @@ with st.expander('项目详情'):
             })
         res = pd.DataFrame(rows).set_index('模型').round(4)
         st.dataframe(res, width='stretch')
-        st.bar_chart(res['F1'], height=300)
         split = meta.get('split', {})
         st.caption(f"训练 {split.get('train_rows')} 行 / 测试 {split.get('test_rows')} 行，"
                    f"域名重叠 {split.get('overlap_domains')}；"
