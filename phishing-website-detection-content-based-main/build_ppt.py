@@ -411,8 +411,8 @@ def main():
                     body = sh
             if body is not None:
                 body._element.getparent().remove(body._element)
-            slide.shapes.add_picture(CHART, Inches(1.05), Inches(2.98),
-                                     width=Inches(10.25))
+            slide.shapes.add_picture(CHART, Inches(1.35), Inches(2.95),
+                                     width=Inches(9.6))
 
         slide.notes_slide.notes_text_frame.text = note or ''
 
