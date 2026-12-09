@@ -104,12 +104,6 @@ with st.expander('项目详情'):
     except Exception as exc:  # 元数据缺失时不影响主功能
         st.info(f'尚未找到训练元数据：{exc}')
 
-with st.expander('网址示例：'):
-    st.write('_https://www.baidu.com/_')
-    st.write('_https://www.xauat.site/_')
-    st.write('_https://inv-veri.chinatax.gov.cn/fpcygzfw/national-invoice-check_')
-    st.caption('提示：钓鱼网页生命周期很短，示例需定期更新。')
-
 # ------------------------------------------------------------------ #
 # 检测区
 # ------------------------------------------------------------------ #
