@@ -70,7 +70,8 @@ for bars in (b1, b2):
 ax.set_xticks(x2, labels)
 ax.set_ylabel('数量（个）')
 ax.set_title('错误数量：漏报减少约 76%')
-ax.legend(loc='upper right')
+ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.10),
+          ncol=2, frameon=False)
 ax.grid(axis='y', alpha=0.25)
 
 fig.suptitle('钓鱼网站检测：v1 原版 vs v8 当前版本（测试集 5,657 行 / 3,258 个域名）',
