@@ -43,8 +43,8 @@ metrics = ['F1', '召回率', '精确率']
 x = np.arange(len(metrics))
 w = 0.36
 ax = axes[0]
-b1 = ax.bar(x - w / 2, [v1[m] for m in metrics], w, label='v1 原版', color='#9aa5b1')
-b2 = ax.bar(x + w / 2, [v8[m] for m in metrics], w, label='v8 当前', color='#2f7ed8')
+b1 = ax.bar(x - w / 2, [v1[m] for m in metrics], w, label='原版', color='#9aa5b1')
+b2 = ax.bar(x + w / 2, [v8[m] for m in metrics], w, label='当前版本', color='#2f7ed8')
 for bars in (b1, b2):
     for b in bars:
         ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 0.006,
@@ -61,8 +61,8 @@ ax.grid(axis='y', alpha=0.25)
 ax = axes[1]
 labels = ['漏报 FN', '误报 FP']
 x2 = np.arange(len(labels))
-b1 = ax.bar(x2 - w / 2, [v1['FN'], v1['FP']], w, label='v1 原版', color='#9aa5b1')
-b2 = ax.bar(x2 + w / 2, [v8['FN'], v8['FP']], w, label='v8 当前', color='#2f7ed8')
+b1 = ax.bar(x2 - w / 2, [v1['FN'], v1['FP']], w, label='原版', color='#9aa5b1')
+b2 = ax.bar(x2 + w / 2, [v8['FN'], v8['FP']], w, label='当前版本', color='#2f7ed8')
 for bars in (b1, b2):
     for b in bars:
         ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 2,
@@ -74,7 +74,7 @@ ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.10),
           ncol=2, frameon=False)
 ax.grid(axis='y', alpha=0.25)
 
-fig.suptitle('钓鱼网站检测：v1 原版 vs v8 当前版本（测试集 5,657 行 / 3,258 个域名）',
+fig.suptitle('钓鱼网站检测：原版 vs 当前版本（测试集 5,657 行 / 3,258 个域名）',
              fontsize=16)
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 fig.savefig(OUT, dpi=200)
