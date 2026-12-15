@@ -181,12 +181,13 @@ DIVIDERS = {
 ALL_CONTENT = [
     (0, '项目背景与目标', '研究背景概述', [
         '钓鱼网站仿冒品牌页面，骗取账号、验证码与支付信息',
-        '原项目：43 个网页内容特征 + 7 个分类器 + Streamlit 演示',
-        '本次目标：保留技术路线，提升真实场景可靠性与安全性',
-        '工作方式：先诊断 → 修正评估口径 → 补齐工程能力',
-    ], '本项目最初是一个基于内容特征的钓鱼网站检测演示。我们的工作不是推翻重来，'
-       '而是先回答"它到底能不能用"。诊断发现特征、评估和样本三方面都有问题，'
-       '因此按"先可信、再可用、最后安全"的顺序改造。'),
+        '基座：GitHub 开源项目 emre-kocyigit/phishing-website-detection-content-based 二次开发',
+        '原项目：43 个内容特征 + 7 个分类器 + Streamlit 演示',
+        '本次新增：24 个 URL 特征、1,218 条合法样本、安全采集、校准解释、服务化',
+        '过程：诊断原项目 → 修正评估口径 → 补齐工程能力',
+    ], '本次作业基于 GitHub 开源项目 emre-kocyigit/phishing-website-detection-content-based 二次开发，'
+       '原项目有 43 个内容特征、7 个分类器和 Streamlit 演示。本次新增了 24 个 URL 特征和 1,218 条合法样本，'
+       '做了概率校准与解释、安全采集和接口服务，并修正了原项目的评估口径。'),
 
     (0, '原版系统的三大问题', '问题诊断', [
         '特征塌缩：10,524 条钓鱼页只对应 323 种内容向量（正类 2.1%）',
@@ -397,11 +398,21 @@ def main():
             if sh.has_text_frame and 'Lorem ipsum' in sh.text_frame.text:
                 body = sh
         if bullets and body is not None:
-            set_bullets(body, bullets, size=18, space_after=14,
-                        top=Inches(3.05), height=Inches(3.8))
+            body_size = 16 if title == '项目背景与目标' else 18
+            set_bullets(body, bullets, size=body_size, space_after=12,
+                        top=Inches(3.05), height=Inches(3.7))
             body.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
         elif body is not None and not bullets:
             body._element.getparent().remove(body._element)
+
+        # 背景页底部标注基座项目地址
+        if title == '项目背景与目标':
+            addr = slide.shapes.add_textbox(Inches(1.15), Inches(6.78), Inches(11.0), Inches(0.32))
+            addr.text_frame.word_wrap = True
+            rr = addr.text_frame.paragraphs[0].add_run()
+            rr.text = ('项目地址：https://github.com/emre-kocyigit/'
+                       'phishing-website-detection-content-based')
+            rr.font.size = Pt(11)
 
         # 对比图
         if title.startswith('v1 与 v8'):

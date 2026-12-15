@@ -3,8 +3,11 @@
 基于机器学习的钓鱼网站检测：抓取网页 → 提取 43 个内容特征 + 24 个 URL 特征 →
 7 个模型打分 → 概率校准与风险分级。**训练与在线推理分离**，采集经过 SSRF 防护。
 
-> 本项目源自 `phishing-website-detection-content-based`（基于内容特征的钓鱼网站检测），
-> 在此基础上完成了特征、评估、安全与工程化改造，详见 `docs/项目优化报告_v7.md`。
+> 本项目基于 GitHub 开源项目 emre-kocyigit/phishing-website-detection-content-based
+> （https://github.com/emre-kocyigit/phishing-website-detection-content-based.git）二次开发，
+> 在其 43 个内容特征、7 个分类器和 Streamlit 演示的基础上，增加了 URL 特征、数据增强、
+> 评估修正、概率校准与解释、安全采集、接口服务与持续学习等部分，
+> 详见 `docs/课程作业报告_钓鱼网站检测.docx` 与 `docs/项目优化报告_v7.md`。
 
 ## 快速开始
 

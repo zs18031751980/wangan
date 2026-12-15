@@ -233,7 +233,7 @@ def build_cover(doc):
     p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     r = p.add_run('基于机器学习的钓鱼网站检测系统'); set_run(r, east=H1, size=22, bold=True)
     p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = p.add_run('系统优化与实现'); set_run(r, east=H1, size=15, bold=False)
+    r = p.add_run('基于开源项目的二次开发与实现'); set_run(r, east=H1, size=15, bold=False)
     for _ in range(4):
         doc.add_paragraph()
 
@@ -288,9 +288,35 @@ def build_body(doc):
     para(doc, '常见的检测方法有四类：黑名单与信誉库（PhishTank、OpenPhish、浏览器安全浏览）准确，'
               '但收录有延迟；启发式规则用 URL 长度、特殊字符、IP 主机、WHOIS 和证书等信息，'
               '实现简单，也容易被绕过；机器学习用 URL 词法特征做分类[2,3]；还有基于网页内容、'
-              'DOM 结构或截图相似度的方法[7]。本次作业的起点是一个开源的内容特征检测项目：'
-              '它用 BeautifulSoup 解析 HTML，提取 43 个统计特征，训练 7 个 scikit-learn 分类器，'
-              '并通过 Streamlit 提供演示界面。')
+              'DOM 结构或截图相似度的方法[7]。')
+    para(doc, '本次作业的代码基于 GitHub 开源项目 emre-kocyigit/phishing-website-detection-content-based'
+              '（https://github.com/emre-kocyigit/phishing-website-detection-content-based.git）二次开发[16]。'
+              '原项目用 BeautifulSoup 解析 HTML，提取 43 个统计特征，训练 7 个 scikit-learn 分类器，'
+              '并用 Streamlit 做演示界面；数据集、特征提取和模型训练代码都来自原项目。本文保留这些基础，'
+              '对评估、特征、样本、界面和服务端做了修改和补充。')
+    para(doc, '相比原项目，本文新增或修改的内容有：')
+    bullet(doc, '（1）运行环境与启动方式：补了虚拟环境、requirements-py313.txt 和 Streamlit 启动配置，'
+                '解决原项目在新版 Python 上依赖装不上、用 python app.py 启动不了的问题。')
+    bullet(doc, '（2）界面与交互：界面改为中文，7 个模型同屏对比，显示百分比可信度、风险等级、判定依据、'
+                '安全建议和特征贡献，并增加处理进度提示。')
+    bullet(doc, '（3）特征工程：新增 24 个 URL 特征（总特征 67 维）；修复 has_image 和 number_of_images '
+                '统计 <image> 而不是 <img> 的错误；去掉 is_https、brand_in_host 两个采集伪特征；'
+                '用 feature_spec 固定特征名称与顺序。')
+    bullet(doc, '（4）数据：从 Tranco 与 gov.cn、edu.cn 域名抓取 1,218 条 2026 年合法样本（含 195 条'
+                '政府/教育站点），去重方式改为按 URL。')
+    bullet(doc, '（5）评估：按可注册域名分组划分独立测试集，阈值与概率校准只在训练集内部选择；指标增加 '
+                'PR-AUC、ROC-AUC、平衡准确率与混淆矩阵；集成方式改为 F1 加权 logit 平均。')
+    bullet(doc, '（6）模型与解释：新增仅 URL 特征的兜底模型、每个模型的 isotonic 概率校准、三档风险与'
+                '冲突降级、SHAP 特征贡献、规则层（平台托管、跨域表单、品牌词不符、密码框）、TLS 证书'
+                '年龄与 RDAP 域名情报。')
+    bullet(doc, '（7）采集安全：新增 fetcher 模块，做 SSRF 防护、强制 TLS 校验、固定 IP 建连（保留 SNI '
+                '与 Host）、重定向逐跳校验和超时/大小/类型限制；新增 Playwright 按需渲染和 Docker '
+                '沙箱参数。')
+    bullet(doc, '（8）服务与运维：新增 FastAPI 接口（/predict、/scan、/health、/feedback）、限流、缓存、'
+                '有界队列、健康检查与轮转日志；新增反馈收集与人工审核、模型注册表与上线门禁、信号落库；'
+                '测试从 0 增加到 81 项。')
+    bullet(doc, '（9）训练与部署：训练改为离线执行并保存模型、阈值、校准器和版本元数据，在线只加载产物，'
+                '启动时间从约 20 秒降到 2 秒以内。')
     para(doc, '我按原项目的说明把它跑了一遍，发现三个问题。第一，43 个内容特征的区分度不够：'
               '10,524 条钓鱼样本去重后只对应 323 种特征向量，正类占 2.1%。第二，原项目用随机划分'
               '和固定 0.5 阈值评估：随机森林 accuracy 有 98.2%，F1 只有 0.34，SVM 一个钓鱼样本'
@@ -311,8 +337,8 @@ def build_body(doc):
     # ============================ 二 ============================
     h1(doc, '二、研究目标与内容')
     h2(doc, '2.1 研究目标')
-    para(doc, '在保留“内容特征 + 多分类器”路线的前提下，把系统改成结果可信、真实场景可用、采集安全、'
-              '结构清晰的样子。具体目标如下：')
+    para(doc, '本文在 emre-kocyigit 的开源项目基础上二次开发，保留其“内容特征 + 多分类器”路线，'
+              '把系统改成结果可信、真实场景可用、采集安全、结构清晰的样子。具体目标如下：')
     bullet(doc, '（1）修好特征和评估：按可注册域名分组划出与训练集零重叠的测试集，阈值和校准只在训练集里选；')
     bullet(doc, '（2）把同一测试集上的 F1 从 0.9557 提到 0.9885，漏报从 162 个降到 39 个；')
     bullet(doc, '（3）补上采集安全：SSRF 防护、强制 TLS 校验、固定 IP 建连、浏览器沙箱与渲染；')
@@ -417,7 +443,8 @@ def build_body(doc):
     # ============================ 五 ============================
     h1(doc, '五、研究过程与结果分析')
     h2(doc, '5.1 研究过程')
-    para(doc, '这次作业按“先诊断、再修正、后扩展”的顺序推进，分六个阶段：')
+    para(doc, '本次作业基于上游原项目二次开发。为便于叙述，下文把上游原版记为 v1，后续迭代记为 v2~v8。'
+              '整个过程按“先诊断、再修正、后扩展”的顺序推进，分六个阶段：')
     bullet(doc, '阶段 0：环境与可运行性。修复 python 命令缺失、依赖版本与 Python 3.13 不兼容、'
                 'Streamlit 应用启动方式等问题，补齐虚拟环境和依赖清单。')
     bullet(doc, '阶段 1：问题诊断。统计发现 10,524 条钓鱼页去重后只剩 323 种内容向量（2.1%）；'
@@ -660,6 +687,8 @@ def build_body(doc):
         'Journal of Machine Learning Research, 2011, 12: 2825-2830.',
         '[15] Internet Engineering Task Force. Registration Data Access Protocol (RDAP) [S]. RFC 7480, '
         'RFC 9082, RFC 9083, 2015-2021.',
+        '[16] emre-kocyigit. phishing-website-detection-content-based[CP/OL]. GitHub. '
+        'https://github.com/emre-kocyigit/phishing-website-detection-content-based',
     ]
     for ref in refs:
         p = doc.add_paragraph()
