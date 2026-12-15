@@ -124,6 +124,7 @@ curl -X POST http://127.0.0.1:8000/feedback -H 'Content-Type: application/json' 
 
 ## 文档
 
+- `调整汇总.md`：相对原项目的全部新增功能、调整与关键数字
 - `docs/项目优化报告_v7.md`：v7 架构、改动清单、算法调整、测试结果、前后对比、遗留问题
 - `docs/阶段三优化报告_v8.md`：固定 IP 建连、Docker 沙箱、服务治理与 API、阈值标定、持续学习
 - `优化说明.md`：历史优化记录（v1–v6）
