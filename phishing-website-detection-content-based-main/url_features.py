@@ -6,10 +6,10 @@
 
 注意：这里**没有**使用 `is_https` 和 `brand_in_host` 两个特征，原因如下：
   * is_https：本数据集里合法的 tranco 站点都以 http:// 存储，https 样本只有 602 条且 100% 是钓鱼。
-    这是采集方式造成的假特征，会把所有现代 https 网站误判为钓鱼（实测 xauat.site 从 15% 升到 75%）。
+    这是采集方式造成的假特征，会把所有现代 https 网站误判为钓鱼。
   * brand_in_host：本数据集的合法样本恰好都是知名品牌站点，导致"主机名含品牌词"反而指向合法，
     学到的是数据集的采样偏差而不是真实规律。若要做，应与官方域名白名单比对。
-去掉这两个特征后，交叉验证 F1 几乎不变（0.9979 vs 0.9981）。
+去掉这两个特征后，交叉验证 F1 几乎不变（0.9980 vs 0.9981）。
 
 用法：
     from url_features import url_features, add_url_features, URL_FEATURE_NAMES
