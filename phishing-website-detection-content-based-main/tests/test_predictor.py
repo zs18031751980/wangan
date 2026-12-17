@@ -43,6 +43,9 @@ def test_output_schema_on_static_page(predictor, monkeypatch):
     assert len(res.model_rows) == 7
     assert res.final_url == "https://example.com/home"
     assert isinstance(res.explanations, list)
+    assert len(res.feature_values) == 67
+    assert res.feature_values["has_form"] == 1
+    assert res.feature_values["url_len"] > 0
     assert res.advice
 
 

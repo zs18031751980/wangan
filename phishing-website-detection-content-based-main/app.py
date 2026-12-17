@@ -11,6 +11,7 @@ from matplotlib import font_manager
 from matplotlib.patches import Patch
 
 import config
+from feature_spec import ALL_FEATURE_NAMES, CONTENT_FEATURE_NAMES, URL_FEATURE_NAMES
 
 # 让图表中的中文正常显示
 for _font in ('Noto Sans CJK SC', 'WenQuanYi Zen Hei', 'Source Han Sans SC',
@@ -529,6 +530,60 @@ div[data-testid="stDataFrame"] {
 div[data-testid="stCaptionContainer"] {
   color: #8190a8;
 }
+/* 全部特征：有无与当前值 */
+.feat-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #24406b;
+}
+.feat-group-title.muted {
+  margin-top: 16px;
+  color: #7b8aa3;
+}
+.feat-count {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #2463d8;
+  background: #eaf2ff;
+}
+.feat-group-title.muted .feat-count {
+  color: #74849d;
+  background: #f0f3f8;
+}
+.feat-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.feat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #d6e4ff;
+  background: #f2f7ff;
+  color: #1f4fae;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.feat-chip em {
+  font-style: normal;
+  font-size: 11px;
+  color: #5f7fc0;
+}
+.feat-chip.off {
+  border-color: #e6edf7;
+  background: #f7f9fc;
+  color: #93a1b5;
+}
 .footer-note {
   margin-top: 26px;
   text-align: center;
@@ -609,6 +664,48 @@ def steps_html() -> str:
             f'<div class="step"><div class="step-ico">{STEP_ICONS[icon]}</div>'
             f'<span>{label}</span></div>')
     return '<div class="steps-card">' + ''.join(items) + '</div>'
+
+
+def format_feature_value(value) -> str:
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+    if num == 0:
+        return "0"
+    if num.is_integer() and abs(num) < 1e15:
+        return str(int(num))
+    return f"{num:.4f}".rstrip("0").rstrip(".")
+
+
+def feature_presence_html(feature_values) -> str:
+    """渲染 67 维特征的“有 / 无”分组摘要。"""
+    present = []
+    absent = []
+    for name in ALL_FEATURE_NAMES:
+        if name not in feature_values:
+            continue
+        value = feature_values[name]
+        text = format_feature_value(value)
+        if float(value) != 0:
+            present.append((name, text))
+        else:
+            absent.append((name, text))
+
+    def _chips(items, cls):
+        return ''.join(
+            f'<span class="feat-chip {cls}">{html.escape(name)}<em>{html.escape(text)}</em></span>'
+            for name, text in items
+        )
+
+    return (
+        f'<div class="feat-group-title">检测到的特征（有）'
+        f'<span class="feat-count">{len(present)} 项</span></div>'
+        f'<div class="feat-wrap">{_chips(present, "on")}</div>'
+        f'<div class="feat-group-title muted">未检测到的特征（无）'
+        f'<span class="feat-count">{len(absent)} 项</span></div>'
+        f'<div class="feat-wrap">{_chips(absent, "off")}</div>'
+    )
 
 
 def make_model_chart(rows) -> plt.Figure | None:
@@ -935,6 +1032,27 @@ else:
             st.caption('贡献为正表示该特征推高了"钓鱼"概率，为负则相反。')
         else:
             st.write('解释不可用。')
+
+    with st.expander('全部特征（67 维 · 有无与当前值）', expanded=True):
+        if result.feature_values:
+            st.caption('按当前值是否非零判断：非零记为“有”，零值记为“无”。')
+            st.markdown(feature_presence_html(result.feature_values), unsafe_allow_html=True)
+            content_rows = [
+                {'类别': '内容特征', '特征': name,
+                 '当前值': result.feature_values[name],
+                 '有无': '有' if float(result.feature_values[name]) != 0 else '无'}
+                for name in CONTENT_FEATURE_NAMES if name in result.feature_values
+            ]
+            url_rows = [
+                {'类别': 'URL 特征', '特征': name,
+                 '当前值': result.feature_values[name],
+                 '有无': '有' if float(result.feature_values[name]) != 0 else '无'}
+                for name in URL_FEATURE_NAMES if name in result.feature_values
+            ]
+            feat_df = pd.DataFrame(content_rows + url_rows)
+            st.dataframe(feat_df, width='stretch', hide_index=True, height=360)
+        else:
+            st.info('当前结果未包含逐项特征值。')
 
     with st.expander('规则与外部信号明细'):
         sig = result.signals or {}

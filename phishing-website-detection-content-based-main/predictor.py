@@ -63,6 +63,7 @@ class Prediction:
     cert_age_days: int | None = None
     explanations: list = field(default_factory=list)
     explanation_method: str = ""
+    feature_values: dict = field(default_factory=dict)  # 当前页面 67 维特征值（特征名 -> 数值）
     conflict: bool = False                   # 页面视角与域名视角冲突
     domain_intel: dict = field(default_factory=dict)
     error: str | None = None
@@ -181,6 +182,10 @@ class Predictor:
 
         # 特征：URL 部分使用重定向之后的最终 URL
         row = build_feature_frame(soup, final_url)
+        row_values = row.iloc[0]
+        result.feature_values = {
+            name: float(row_values[name]) for name in ALL_FEATURE_NAMES
+        }
 
         # 无论哪条路径，都计算"仅 URL 视角"的概率，用于交叉验证
         url_prob = float("nan")
