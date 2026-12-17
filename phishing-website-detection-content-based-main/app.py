@@ -4,9 +4,11 @@ import os
 
 import matplotlib
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import streamlit as st
 from matplotlib import font_manager
+from matplotlib.patches import Patch
 
 import config
 
@@ -609,6 +611,107 @@ def steps_html() -> str:
     return '<div class="steps-card">' + ''.join(items) + '</div>'
 
 
+def make_model_chart(rows) -> plt.Figure | None:
+    """各模型原始分数、校准概率与判定阈值对比图。"""
+    if not rows:
+        return None
+    df = pd.DataFrame(rows)
+    models = df['模型'].astype(str).tolist()
+    raw = df['原始分数'].astype(float).tolist()
+    cal = df['校准概率(%)'].astype(float).tolist()
+    thr = df['判定阈值(%)'].astype(float).tolist()
+
+    n = len(models)
+    y = np.arange(n)
+    bar_h = 0.32
+    fig, ax = plt.subplots(figsize=(8.8, max(2.8, 0.44 * n + 1.5)), dpi=140)
+    fig.patch.set_alpha(0)
+    raw_bars = ax.barh(y + bar_h / 2, raw, height=bar_h, color='#a9c9ff',
+                       edgecolor='none', zorder=2)
+    cal_bars = ax.barh(y - bar_h / 2, cal, height=bar_h, color='#2f78ef',
+                       edgecolor='none', zorder=2)
+    thr_dots = ax.scatter(thr, y, marker='D', s=44, color='#f59e0b',
+                          edgecolor='#fff', linewidth=0.9, zorder=5)
+
+    max_val = max(raw + cal + thr + [100.0])
+    x_max = max_val + 16
+    for yi, v in zip(y + bar_h / 2, raw):
+        ax.text(v + 1.3, yi, f'{v:g}', va='center', ha='left',
+                fontsize=7.8, color='#6d7f9c')
+    for yi, v in zip(y - bar_h / 2, cal):
+        ax.text(v + 1.3, yi, f'{v:g}', va='center', ha='left',
+                fontsize=8.0, color='#1c55b8', fontweight='bold')
+
+    ax.set_yticks(y)
+    ax.set_yticklabels(models, fontsize=10, color='#24406b', fontweight='bold')
+    ax.invert_yaxis()
+    ax.set_xlim(0, x_max)
+    ax.set_xticks(np.arange(0, 101, 20))
+    ax.tick_params(axis='x', labelsize=8.5, colors='#7a8aa4')
+    ax.tick_params(axis='y', length=0)
+    ax.set_xlabel('百分比 (%)', fontsize=9, color='#7a8aa4')
+    ax.grid(axis='x', color='#e6eeff', linewidth=0.9, linestyle='--')
+    ax.set_axisbelow(True)
+    for spine in ('top', 'right', 'left'):
+        ax.spines[spine].set_visible(False)
+    ax.spines['bottom'].set_color('#dbe6fb')
+
+    ax.legend([raw_bars, cal_bars, thr_dots],
+              ['原始分数 (%)', '校准概率 (%)', '判定阈值 (%)'],
+              loc='upper center', bbox_to_anchor=(0.5, -0.19),
+              ncol=3, frameon=False, fontsize=8.5, handlelength=1.3,
+              columnspacing=1.8)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    return fig
+
+
+def make_explanation_chart(explanations) -> plt.Figure | None:
+    """特征贡献 Top-N 正负向条形图。"""
+    if not explanations:
+        return None
+    names = [str(item[0]) for item in explanations]
+    contrib = [float(item[1]) for item in explanations]
+
+    n = len(names)
+    y = np.arange(n)
+    max_abs = max(abs(c) for c in contrib) or 0.01
+    fig, ax = plt.subplots(figsize=(8.8, max(2.8, 0.44 * n + 1.5)), dpi=140)
+    fig.patch.set_alpha(0)
+    colors = ['#ef6b6b' if c >= 0 else '#3b82f6' for c in contrib]
+    ax.barh(y, contrib, height=0.54, color=colors, edgecolor='none', zorder=2)
+    ax.axvline(0, color='#b9c7dd', linewidth=0.9, zorder=1)
+
+    for yi, c in zip(y, contrib):
+        if c >= 0:
+            ax.text(c + max_abs * 0.025, yi, f'{c:+.4f}', va='center',
+                    ha='left', fontsize=8.2, color='#c94a4a')
+        else:
+            ax.text(c - max_abs * 0.025, yi, f'{c:+.4f}', va='center',
+                    ha='right', fontsize=8.2, color='#2c6fd1')
+
+    ax.set_yticks(y)
+    ax.set_yticklabels(names, fontsize=9.5, color='#24406b')
+    ax.invert_yaxis()
+    ax.set_xlim(-max_abs * 1.45, max_abs * 1.45)
+    ax.tick_params(axis='x', labelsize=8.5, colors='#7a8aa4')
+    ax.tick_params(axis='y', length=0)
+    ax.set_xlabel('贡献值（正 → 推高钓鱼概率，负 → 降低钓鱼概率）',
+                  fontsize=9, color='#7a8aa4')
+    ax.grid(axis='x', color='#e6eeff', linewidth=0.9, linestyle='--')
+    ax.set_axisbelow(True)
+    for spine in ('top', 'right', 'left'):
+        ax.spines[spine].set_visible(False)
+    ax.spines['bottom'].set_color('#dbe6fb')
+
+    handles = [Patch(facecolor='#ef6b6b', label='推高钓鱼概率'),
+               Patch(facecolor='#3b82f6', label='降低钓鱼概率')]
+    ax.legend(handles=handles, loc='upper center', bbox_to_anchor=(0.5, -0.19),
+              ncol=2, frameon=False, fontsize=8.5, handlelength=1.3,
+              columnspacing=1.8)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    return fig
+
+
 BRAND_ICON = ('<svg viewBox="0 0 24 24" width="20" height="20" fill="none" '
               'stroke="currentColor" stroke-width="2" stroke-linecap="round" '
               'stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-2.8 7.8-7 10'
@@ -815,10 +918,16 @@ else:
     st.info(f'安全建议：{result.advice}')
 
     with st.expander('各模型结果（原始分数 / 校准概率 / 阈值）'):
+        model_fig = make_model_chart(result.model_rows)
+        if model_fig is not None:
+            st.pyplot(model_fig, clear_figure=True)
         st.dataframe(pd.DataFrame(result.model_rows), width='stretch', hide_index=True)
 
     with st.expander(f'特征贡献（{"SHAP" if result.explanation_method == "shap" else "近似"}，前 8 项）'):
         if result.explanations:
+            exp_fig = make_explanation_chart(result.explanations)
+            if exp_fig is not None:
+                st.pyplot(exp_fig, clear_figure=True)
             exp = pd.DataFrame(
                 [(n, round(c, 4), round(v, 4)) for n, c, v in result.explanations],
                 columns=['特征', '贡献', '当前值'])
