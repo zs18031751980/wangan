@@ -294,10 +294,25 @@ ALL_CONTENT = [
         '每周漂移监控与自动重训，形成持续学习闭环',
     ], '后续优先做三件事：域名名单级联降误报、外部情报进元模型、'
        '以及把渲染容器化并补上认证和压测，让它真正能对外提供服务。'),
+
+    (4, '小组分工', '八人分工与负责模块', [
+        '成员一 惠浩轩｜数据集整理、采集与数据增强',
+        '成员二 张帅｜网页内容与 URL 特征工程',
+        '成员三 吴佳宝｜机器学习模型训练与评估体系',
+        '成员四 王佳宇｜模型集成、概率校准与风险决策',
+        '成员五 王程宇｜网站安全采集与 SSRF 防护',
+        '成员六 王子墨｜动态渲染、风险规则与外部信号',
+        '成员七 邢锦雅｜Streamlit 界面与在线检测流程整合',
+        '成员八 刘坤｜后端 API、服务治理、测试与交付',
+    ], '本项目由八名成员共同完成。成员一负责数据整理、采集与合法样本增强；'
+       '成员二负责内容特征修复与 24 个 URL 特征；成员三负责训练、分组划分与评估；'
+       '成员四负责集成、概率校准与风险决策；成员五负责安全采集与 SSRF 防护；'
+       '成员六负责动态渲染、规则与外部信号；成员七负责 Streamlit 界面与检测流程整合；'
+       '成员八负责 API 服务、治理、测试与项目交付。'),
 ]
 
 # 各章节对应的内容页数量
-SECTION_COUNTS = [2, 4, 3, 3, 2]
+SECTION_COUNTS = [2, 4, 3, 3, 3]
 
 
 def main():
@@ -418,9 +433,15 @@ def main():
             if sh.has_text_frame and 'Lorem ipsum' in sh.text_frame.text:
                 body = sh
         if bullets and body is not None:
-            body_size = 16 if title in ('项目背景与目标', '相对原项目的优化', 'v1→v8 版本演进') else 18
-            set_bullets(body, bullets, size=body_size, space_after=12,
-                        top=Inches(3.05), height=Inches(3.7))
+            body_size = 16 if title in ('项目背景与目标', '相对原项目的优化', 'v1→v8 版本演进', '小组分工') else 18
+            body_space = 10 if title == '小组分工' else 12
+            body_top = Inches(3.14) if title == '小组分工' else Inches(3.05)
+            body_height = Inches(3.45) if title == '小组分工' else Inches(3.7)
+            set_bullets(body, bullets, size=body_size, space_after=body_space,
+                        top=body_top, height=body_height)
+            if title == '小组分工':
+                for para in body.text_frame.paragraphs:
+                    para.line_spacing = 1.15
             body.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
         elif body is not None and not bullets:
             body._element.getparent().remove(body._element)
