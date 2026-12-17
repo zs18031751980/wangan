@@ -917,13 +917,13 @@ else:
 
     st.info(f'安全建议：{result.advice}')
 
-    with st.expander('各模型结果（原始分数 / 校准概率 / 阈值）'):
+    with st.expander('各模型结果（原始分数 / 校准概率 / 阈值）', expanded=True):
         model_fig = make_model_chart(result.model_rows)
         if model_fig is not None:
             st.pyplot(model_fig, clear_figure=True)
         st.dataframe(pd.DataFrame(result.model_rows), width='stretch', hide_index=True)
 
-    with st.expander(f'特征贡献（{"SHAP" if result.explanation_method == "shap" else "近似"}，前 8 项）'):
+    with st.expander(f'特征贡献（{"SHAP" if result.explanation_method == "shap" else "近似"}，前 8 项）', expanded=True):
         if result.explanations:
             exp_fig = make_explanation_chart(result.explanations)
             if exp_fig is not None:
