@@ -1033,26 +1033,27 @@ else:
         else:
             st.write('解释不可用。')
 
+    feature_values = getattr(result, 'feature_values', None) or {}
     with st.expander('全部特征（67 维 · 有无与当前值）', expanded=True):
-        if result.feature_values:
+        if feature_values:
             st.caption('按当前值是否非零判断：非零记为“有”，零值记为“无”。')
-            st.markdown(feature_presence_html(result.feature_values), unsafe_allow_html=True)
+            st.markdown(feature_presence_html(feature_values), unsafe_allow_html=True)
             content_rows = [
                 {'类别': '内容特征', '特征': name,
-                 '当前值': result.feature_values[name],
-                 '有无': '有' if float(result.feature_values[name]) != 0 else '无'}
-                for name in CONTENT_FEATURE_NAMES if name in result.feature_values
+                 '当前值': feature_values[name],
+                 '有无': '有' if float(feature_values[name]) != 0 else '无'}
+                for name in CONTENT_FEATURE_NAMES if name in feature_values
             ]
             url_rows = [
                 {'类别': 'URL 特征', '特征': name,
-                 '当前值': result.feature_values[name],
-                 '有无': '有' if float(result.feature_values[name]) != 0 else '无'}
-                for name in URL_FEATURE_NAMES if name in result.feature_values
+                 '当前值': feature_values[name],
+                 '有无': '有' if float(feature_values[name]) != 0 else '无'}
+                for name in URL_FEATURE_NAMES if name in feature_values
             ]
             feat_df = pd.DataFrame(content_rows + url_rows)
             st.dataframe(feat_df, width='stretch', hide_index=True, height=360)
         else:
-            st.info('当前结果未包含逐项特征值。')
+            st.info('当前结果未包含逐项特征值，请重新点击“开始检测”。')
 
     with st.expander('规则与外部信号明细'):
         sig = result.signals or {}
