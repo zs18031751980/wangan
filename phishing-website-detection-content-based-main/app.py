@@ -236,6 +236,7 @@ header[data-testid="stHeader"], [data-testid="stToolbar"], footer {
 .st-key-search-card {
   position: relative;
   z-index: 5;
+  width: calc(100% - 52px) !important;
   margin: -46px 26px 0;
   padding: 15px 18px;
   background: #fff;
@@ -595,7 +596,7 @@ div[data-testid="stCaptionContainer"] {
   .hero h1 { font-size: 28px; }
   .hero-art { width: 130px; height: 130px; }
   .hero-art svg { width: 86px; height: 96px; }
-  .st-key-search-card { margin: -42px 10px 0; }
+  .st-key-search-card { width: calc(100% - 20px) !important; margin: -42px 10px 0; }
   .steps-card { flex-wrap: wrap; gap: 10px; padding: 14px 16px; }
   .step-line { display: none; }
   .result-grid { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
@@ -721,7 +722,7 @@ def make_model_chart(rows) -> plt.Figure | None:
     n = len(models)
     y = np.arange(n)
     bar_h = 0.32
-    fig, ax = plt.subplots(figsize=(8.8, max(2.8, 0.44 * n + 1.5)), dpi=140)
+    fig, ax = plt.subplots(figsize=(8.8, max(2.8, 0.44 * n + 1.5)), dpi=240)
     fig.patch.set_alpha(0)
     raw_bars = ax.barh(y + bar_h / 2, raw, height=bar_h, color='#a9c9ff',
                        edgecolor='none', zorder=2)
@@ -772,7 +773,7 @@ def make_explanation_chart(explanations) -> plt.Figure | None:
     n = len(names)
     y = np.arange(n)
     max_abs = max(abs(c) for c in contrib) or 0.01
-    fig, ax = plt.subplots(figsize=(8.8, max(2.8, 0.44 * n + 1.5)), dpi=140)
+    fig, ax = plt.subplots(figsize=(8.8, max(2.8, 0.44 * n + 1.5)), dpi=240)
     fig.patch.set_alpha(0)
     colors = ['#ef6b6b' if c >= 0 else '#3b82f6' for c in contrib]
     ax.barh(y, contrib, height=0.54, color=colors, edgecolor='none', zorder=2)
