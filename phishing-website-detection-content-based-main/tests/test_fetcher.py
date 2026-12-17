@@ -1,7 +1,10 @@
 """采集安全模块测试：SSRF、协议、端口、重定向、大小与类型限制。"""
 
+import socket
+
 import pytest
 
+import fetcher
 from fetcher import FetchError, SSRFBlocked, safe_fetch, validate_target
 
 
@@ -74,9 +77,22 @@ def test_rejects_dangerous_ports(port):
         validate_target(f"http://example.com:{port}/", resolve=False)
 
 
-def test_accepts_public_url_without_dns():
+def test_accepts_public_url_without_dns(monkeypatch):
     assert validate_target("https://example.com/path?q=1", resolve=False)
     assert validate_target("http://example.com:80/", resolve=False)
+
+    # 混合解析：过滤内网/保留地址，只保留公网 IP；全部被过滤时仍拒绝
+    mixed = [
+        (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2001::1", 443, 0, 0)),
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443)),
+    ]
+    monkeypatch.setattr(fetcher.socket, "getaddrinfo", lambda *a, **k: mixed)
+    assert fetcher.resolve_validated_ips("example.com", 443) == ["93.184.216.34"]
+
+    blocked_only = [(socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2001::1", 443, 0, 0))]
+    monkeypatch.setattr(fetcher.socket, "getaddrinfo", lambda *a, **k: blocked_only)
+    with pytest.raises(SSRFBlocked):
+        fetcher.resolve_validated_ips("example.com", 443)
 
 
 # ---------------- 抓取行为 ----------------

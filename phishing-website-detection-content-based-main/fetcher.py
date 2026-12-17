@@ -5,7 +5,7 @@
 1. **SSRF 防护**
    - 只允许 http/https；
    - 禁止 URL 携带用户名/口令（`http://user:pass@host`）；
-   - 域名解析后逐个检查 IP：内网、环回、链路本地、保留、组播、未指定地址全部拒绝；
+   - 域名解析后过滤 IP：内网、环回、链路本地、保留、组播、未指定地址不参与连接，全部被过滤时拒绝；
    - 禁止访问 `.local/.internal` 等内网后缀与危险端口；
    - **重定向逐跳校验**，禁止跳转到内网地址或改变协议；
 2. **HTTPS 证书验证**：固定 `verify=True`（使用系统 CA），不再有 `verify=False` 开关；
@@ -95,15 +95,16 @@ def _resolve_ips(host: str, port: int):
 
 
 def resolve_validated_ips(host: str, port: int, *, ip_check=None):
-    """解析域名并校验每个 IP；返回可用 IP 列表（全部安全才通过）。"""
+    """解析域名并过滤内网/保留地址；返回可用公网 IP 列表，全部被过滤时拒绝。"""
     ip_check = ip_check or _is_blocked_ip
     ips = _resolve_ips(host, port)
     if not ips:
         raise FetchError(f"无法解析域名：{host}")
-    for ip in ips:
-        if ip_check(ip):
-            raise SSRFBlocked(f"域名 {host} 解析到内网/保留地址 {ip}")
-    return ips
+    safe_ips = [ip for ip in ips if not ip_check(ip)]
+    if not safe_ips:
+        detail = ips[0] if len(ips) == 1 else ", ".join(ips)
+        raise SSRFBlocked(f"域名 {host} 解析到内网/保留地址 {detail}")
+    return safe_ips
 
 
 def validate_target(url: str, *, resolve: bool = True) -> str:

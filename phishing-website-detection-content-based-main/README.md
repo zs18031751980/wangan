@@ -58,7 +58,7 @@ python3 -m venv .venv
 
 ## 安全设计
 
-- **SSRF**：仅允许 http/https；拒绝用户名/口令、内网/环回/链路本地/保留地址、
+- **SSRF**：仅允许 http/https；拒绝用户名/口令，过滤内网/环回/链路本地/保留地址（全部被过滤时拒绝）、
   危险端口与 `.local/.internal` 等后缀；**重定向逐跳校验**；
 - **TLS**：固定 `verify=True`，不再提供关闭开关；
 - **资源限制**：连接/读取超时、2 MB 响应上限、最多 3 次重定向、仅接受 HTML/XML；
@@ -104,7 +104,7 @@ curl -X POST http://127.0.0.1:8000/feedback -H 'Content-Type: application/json' 
 
 - 防护：SSRF（内网/环回/保留地址、危险端口、内网后缀）、逐跳重定向校验、超时、
   2 MB 上限、仅 HTML/XML、强制 TLS 校验；
-- **固定 IP 建连**：直连环境先解析并校验 IP，再连该 IP，TLS 用域名做 SNI、Host 头保持域名，
+- **固定 IP 建连**：直连环境先解析并过滤出公网 IP，再连该 IP，TLS 用域名做 SNI、Host 头保持域名，
   消除 DNS TOCTOU；配置代理时走代理并在文档中注明边界；
 - 动态渲染默认进程内运行；具备 Docker 时可用 `sandbox.py` 的隔离模式
   （只读根、非 root、限制 CPU/内存/PID、`--cap-drop ALL`）。
