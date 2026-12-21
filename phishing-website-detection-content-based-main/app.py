@@ -59,6 +59,9 @@ PAGE_CSS = """
 html, body, [class*="css"] {
   font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", "WenQuanYi Zen Hei", sans-serif;
 }
+html, body, .stApp {
+  color-scheme: light;
+}
 .stApp {
   background:
     radial-gradient(1100px 480px at 85% -80px, rgba(95, 163, 255, .24), transparent 62%),
@@ -522,6 +525,19 @@ div[data-testid="stExpander"] h3 {
   font-size: 17px;
   color: #1b3763;
   margin-top: 16px;
+}
+/* 固定浅色主题下的正文颜色，避免系统深色模式下浅色字叠在白色面板上 */
+div[data-testid="stExpander"] p,
+div[data-testid="stExpander"] label,
+div[data-testid="stExpander"] li,
+div[data-testid="stExpander"] h3,
+div[data-testid="stExpander"] summary,
+div[data-testid="stExpander"] [data-testid="stMarkdownContainer"] {
+  color: #24406b !important;
+}
+div[data-testid="stExpander"] [data-testid="stCaptionContainer"],
+div[data-testid="stExpander"] [data-testid="stCaptionContainer"] p {
+  color: #7b8aa3 !important;
 }
 div[data-testid="stDataFrame"] {
   border: 1px solid #e6eeff;
